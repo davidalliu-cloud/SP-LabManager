@@ -71,6 +71,14 @@ export type ClientAnalysis = {
   concreteRows: ConcreteCubeRow[];
   steel: SteelSummary | undefined;
   steelRows: SteelBarRow[];
+  /**
+   * Every certificate the period issued, priced one by one.
+   *
+   * Not printed as a table any more: each number is already named under its
+   * own test type and, for concrete and steel, against its register number and
+   * its results. This is the detail the valuation is summed from — and what to
+   * read when a figure on it has to be explained.
+   */
   reportRows: Array<{
     reportNumber: string;
     sampleCode: string;

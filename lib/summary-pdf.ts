@@ -509,32 +509,13 @@ export async function buildSummaryPdf(input: SummaryPdfInput): Promise<Blob> {
     analysis.projects
   );
 
-  // --- the invoice line ----------------------------------------------------
-  //
-  // Without the two money columns their 42mm goes back to the object and the
-  // test, which are the columns that get cut short; the table still spans the
-  // sheet rather than stopping two thirds of the way across it.
-  const withPricing = input.includePricing !== false;
-  table<ClientAnalysis["reportRows"][number]>(
-    "Raportet e lëshuara",
-    [
-      { header: "Nr. raporti", width: 26, value: (row) => row.reportNumber },
-      { header: "Nr. regjistri", width: 30, value: (row) => row.sampleCode },
-      { header: "Objekti", width: withPricing ? 66 : 86, value: (row) => row.projectName },
-      { header: "Testi", width: withPricing ? 74 : 96, value: (row) => row.testType },
-      { header: "Data", width: 25, value: (row) => formatEuropeanDate(row.issuedAt) },
-      { header: "Kodi", width: 14, value: (row) => row.code ?? "—" },
-      ...(withPricing
-        ? [
-            { header: "Çmimi", width: 21, align: "right" as const, value: (row: ClientAnalysis["reportRows"][number]) => (row.unitPrice === undefined ? "—" : money(row.unitPrice)) },
-            { header: "Vlera", width: 21, align: "right" as const, value: (row: ClientAnalysis["reportRows"][number]) => (row.value === undefined ? "—" : money(row.value)) }
-          ]
-        : [])
-    ],
-    analysis.reportRows
-  );
-
   // --- what the period is worth --------------------------------------------
+  //
+  // No report-by-report list before it. Every certificate is already named by
+  // number under its own test type, and against its register number and its
+  // results on the cube and bar sheets; a third listing of the same numbers
+  // lengthened the document without adding anything to read.
+  const withPricing = input.includePricing !== false;
   //
   // Grouped by catalogue code, which is how an invoice reads: four hundred
   // identical cube reports are one line with a count, not four hundred lines.

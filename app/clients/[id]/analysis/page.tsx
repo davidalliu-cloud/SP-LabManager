@@ -267,7 +267,7 @@ export default function ClientAnalysisPage() {
             <span className="font-semibold text-ink">Përfshi çmimet dhe vlerën</span>
             <span className="mt-0.5 block text-xs leading-5 text-muted">
               {includePricing
-                ? "Përmbledhja do të dalë me kolonat e çmimit dhe vlerën e punimeve për periudhën."
+                ? "Përmbledhja do të dalë me vlerën e punimeve për periudhën, sipas kodeve të katalogut."
                 : "Përmbledhja do të dalë vetëm me punën e kryer — pa çmime, pa nëntotal dhe pa total."}
             </span>
           </span>
@@ -803,55 +803,13 @@ export default function ClientAnalysisPage() {
           </section>
         ) : null}
 
-        {analysis.reportRows.length ? (
-          <section className="surface-card overflow-hidden">
-            <header className="flex items-baseline justify-between gap-3 border-b border-line bg-lab-porcelain px-4 py-2.5">
-              <h2 className="text-sm font-semibold text-ink">Raportet e lëshuara</h2>
-              <span className="text-xs text-muted">{analysis.reportRows.length}</span>
-            </header>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[46rem] text-sm">
-                <thead className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
-                  <tr>
-                    <th className="px-4 py-2">Nr. raporti</th>
-                    <th className="px-4 py-2">Nr. regjistri</th>
-                    <th className="px-4 py-2">Objekti</th>
-                    <th className="px-4 py-2">Testi</th>
-                    <th className="px-4 py-2">Data</th>
-                    <th className="px-4 py-2">Kodi</th>
-                    {includePricing ? <th className="px-4 py-2 text-right">Çmimi</th> : null}
-                    {includePricing ? <th className="px-4 py-2 text-right">Vlera</th> : null}
-                  </tr>
-                </thead>
-                <tbody>
-                  {analysis.reportRows.map((row) => (
-                    <tr key={row.reportNumber} className="border-b border-line/70 last:border-0">
-                      <td className="whitespace-nowrap px-4 py-2.5 font-semibold tabular-nums text-ink">{row.reportNumber}</td>
-                      <td className="whitespace-nowrap px-4 py-2.5 tabular-nums">{row.sampleCode}</td>
-                      <td className="px-4 py-2.5">{row.projectName}</td>
-                      <td className="px-4 py-2.5">{row.testType}</td>
-                      <td className="whitespace-nowrap px-4 py-2.5 tabular-nums">{formatEuropeanDate(row.issuedAt)}</td>
-                      <td className="whitespace-nowrap px-4 py-2.5 tabular-nums" title={row.caution}>
-                        {row.code ?? <span className="text-red-700">pa kod</span>}
-                      </td>
-                      {includePricing ? (
-                        <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums">
-                          {row.unitPrice === undefined ? "—" : money(row.unitPrice)}
-                        </td>
-                      ) : null}
-                      {includePricing ? (
-                        <td className="whitespace-nowrap px-4 py-2.5 text-right font-semibold tabular-nums">
-                          {row.value === undefined ? "—" : money(row.value)}
-                        </td>
-                      ) : null}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        ) : null}
-
+        {/* No report-by-report list. Every certificate this period issued is
+            already named twice over: by number under its own test type, and
+            against its register number and results on the cube and bar sheets.
+            A third listing of the same numbers made the sheet longer without
+            making it say anything the client could not already read. The
+            valuation below is per catalogue code, which is how an invoice
+            reads, and it is where the money now lives. */}
         {includePricing && analysis.pricing.lines.length ? (
           <section className="surface-card overflow-hidden">
             <header className="flex items-baseline justify-between gap-3 border-b border-line bg-lab-porcelain px-4 py-2.5">
