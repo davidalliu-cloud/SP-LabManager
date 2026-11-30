@@ -9,7 +9,8 @@ import type {
   OfferRecord,
   Project,
   Report,
-  Sample
+  Sample,
+  SteelTensileTest
 } from "./types";
 
 /**
@@ -39,7 +40,23 @@ export type ClientAnalysis = {
   /** Working days from sample received to report issued, averaged. */
   averageTurnaroundDays: number | undefined;
   projects: Array<{ id: string; name: string; samples: number; tests: number; reports: number }>;
-  byTestType: Array<{ label: string; tests: number; reports: number }>;
+  /**
+   * What was done, with the samples it was done on and the certificates it
+   * produced named beside it.
+   *
+   * A client reading a month's work starts at the test name and then wants the
+   * two things that make the line checkable: how many of their samples went
+   * through it, and which report numbers came out. The numbers are listed
+   * rather than only counted, so the row reconciles against the client's own
+   * file without reading the whole report table underneath it.
+   */
+  byTestType: Array<{
+    label: string;
+    samples: number;
+    tests: number;
+    reports: number;
+    reportNumbers: string[];
+  }>;
   /**
    * The same three counts against the material, not the test.
    *
@@ -52,6 +69,8 @@ export type ClientAnalysis = {
   byMonth: Array<{ key: string; label: string; samples: number; tests: number; reports: number }>;
   concrete: ConcreteSummary | undefined;
   concreteRows: ConcreteCubeRow[];
+  steel: SteelSummary | undefined;
+  steelRows: SteelBarRow[];
   reportRows: Array<{
     reportNumber: string;
     sampleCode: string;
@@ -177,6 +196,60 @@ export type ConcreteSummary = {
   byClass: Array<{ strengthClass: string; specimens: number; averageStrengthMpa: number }>;
 };
 
+/**
+ * One line per tested bar — the steel sheet, read the way the cube sheet is.
+ *
+ * Reinforcement arrives as a bundle and leaves as a certificate per diameter,
+ * three bars to a set, so the client has the same question of it that they have
+ * of concrete: for each set, which register number, which diameter, what each
+ * bar gave and what the set averaged.
+ */
+export type SteelBarRow = {
+  sampleCode: string;
+  projectName: string;
+  element: string;
+  /** Ø nominale — the size ordered, which is how a client reads the sheet. */
+  nominalDiameterMm: number | undefined;
+  /** Data e furnizimit, where the worksheet carried it. */
+  supplyDate: string;
+  testDate: string;
+  bars: SteelBarLine[];
+  /** The set's own averages — the figures its certificate declares. */
+  averageYieldMpa: number | undefined;
+  averageTensileMpa: number | undefined;
+  averageRatio: number | undefined;
+  averageElongationPercent: number | undefined;
+  reportNumber: string;
+};
+
+export type SteelBarLine = {
+  specimenCode: string;
+  nominalDiameterMm: number | undefined;
+  actualDiameterMm: number | undefined;
+  unitWeightKgPerM: number | undefined;
+  yieldStrengthMpa: number | undefined;
+  tensileStrengthMpa: number | undefined;
+  /** Rm / Re, computed here exactly as the certificate computes it. */
+  ratio: number | undefined;
+  elongationPercent: number | undefined;
+};
+
+/**
+ * Steel across the period.
+ *
+ * No pass/fail and no grade column, for the same reason the concrete summary
+ * has none: the limits a bar is judged against are printed on its own
+ * certificate beside the grade, and a summary that declared conformity would be
+ * making a declaration the laboratory has not made anywhere else.
+ */
+export type SteelSummary = {
+  specimens: number;
+  averageYieldMpa: number | undefined;
+  averageTensileMpa: number | undefined;
+  averageRatio: number | undefined;
+  averageElongationPercent: number | undefined;
+};
+
 const MONTHS_SQ = [
   "Janar", "Shkurt", "Mars", "Prill", "Maj", "Qershor",
   "Korrik", "Gusht", "Shtator", "Tetor", "Nëntor", "Dhjetor"
@@ -208,6 +281,63 @@ function round(value: number, places = 1) {
   return Math.round(value * factor) / factor;
 }
 
+/** A measured figure, or nothing. Zero is a missing reading, not a result. */
+function positive(value: number | undefined) {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+/** The mean of the readings that are there, or nothing if none are. */
+function mean(values: Array<number | undefined>, places = 2) {
+  const usable = values.filter((value): value is number => positive(value) !== undefined);
+  return usable.length ? round(usable.reduce((sum, value) => sum + value, 0) / usable.length, places) : undefined;
+}
+
+/**
+ * Cuts a test's specimens into the sets its certificates were issued for.
+ *
+ * A set of specimens is not a report. Six cubes from one pour are broken under
+ * one register number and reported on two certificates, three cubes each —
+ * which is what the report form holds and what the client is sent. Steel is cut
+ * the same way: by diameter, then in threes.
+ *
+ * This summary used to name one report per test, so a pour of six cubes printed
+ * one number against all six, and a pour of fifty printed one number against
+ * fifty. Each report carries the codes of the specimens it covers, so the set
+ * is read back off the report rather than guessed. Specimens no report claims
+ * come last under a dash, which is the honest answer for a set whose report has
+ * not been drafted yet.
+ */
+function specimenSets<T>(items: T[], codeOf: (item: T) => string, reports: Report[]) {
+  const claimed = new Set<number>();
+  const sets: Array<{ reportNumber: string; items: T[] }> = [];
+  const ordered = [...reports].sort(
+    (a, b) => (a.reportSequence ?? 0) - (b.reportSequence ?? 0) || a.reportNumber.localeCompare(b.reportNumber)
+  );
+
+  for (const report of ordered) {
+    const codes = new Set((report.specimenCodes ?? []).map((code) => String(code).trim()));
+    const picked: T[] = [];
+    items.forEach((item, index) => {
+      if (claimed.has(index) || !codes.has(codeOf(item).trim())) return;
+      claimed.add(index);
+      picked.push(item);
+    });
+    if (picked.length) sets.push({ reportNumber: report.reportNumber, items: picked });
+  }
+
+  const unclaimed = items.filter((_, index) => !claimed.has(index));
+  // One report and nothing matched: the oldest tests hold a single result with
+  // no specimen list and were reported under the register number itself, so the
+  // report is named rather than lost. Two reports and nothing matched is left
+  // as a dash — there is then no way to tell which set a specimen belongs to,
+  // and a guess on a client's sheet is worse than a question mark.
+  if (items.length && unclaimed.length === items.length && ordered.length === 1) {
+    return [{ reportNumber: ordered[0].reportNumber, items }];
+  }
+  if (unclaimed.length) sets.push({ reportNumber: "—", items: unclaimed });
+  return sets;
+}
+
 export function buildClientAnalysis(
   source: {
     clients: Client[];
@@ -216,6 +346,7 @@ export function buildClientAnalysis(
     tests: LabTest[];
     reports: Report[];
     concreteTests: ConcreteCompressiveTest[];
+    steelTests?: SteelTensileTest[];
     /** The offer register, for pricing at what the client actually agreed. */
     offers?: OfferRecord[];
   },
@@ -285,20 +416,41 @@ export function buildClientAnalysis(
     .sort((a, b) => b.reports - a.reports || b.tests - a.tests || a.name.localeCompare(b.name, "sq"));
 
   // --- by test type -------------------------------------------------------
-  const testTypes = new Map<string, { tests: number; reports: number }>();
-  const bump = (label: string, field: "tests" | "reports") => {
-    const row = testTypes.get(label) ?? { tests: 0, reports: 0 };
-    row[field] += 1;
+  type TestTypeTally = { tests: number; reports: number; samples: Set<string>; reportNumbers: string[] };
+  const testTypes = new Map<string, TestTypeTally>();
+  const tally = (label: string) => {
+    const row = testTypes.get(label) ?? { tests: 0, reports: 0, samples: new Set<string>(), reportNumbers: [] };
     testTypes.set(label, row);
+    return row;
   };
-  for (const test of periodTests) bump(test.testType, "tests");
+  for (const test of periodTests) {
+    const row = tally(test.testType);
+    row.tests += 1;
+    // Samples counted distinct: one set of cubes is broken at 7 days and again
+    // at 28, which is two tests on one sample, and a sample column that read
+    // two here would disagree with every other table on the sheet.
+    row.samples.add(test.sampleId);
+  }
   const testById = new Map(source.tests.map((row) => [row.id, row]));
   for (const report of periodReports) {
     const test = testById.get(report.testId);
-    bump(test?.testType ?? "—", "reports");
+    const row = tally(test?.testType ?? "—");
+    row.reports += 1;
+    row.reportNumbers.push(report.reportNumber);
+    // A report issued this month for a test finished last month still brings
+    // its sample to this row, so the sample count covers the work listed
+    // beside it rather than only the part of it that was tested in the period.
+    row.samples.add(report.sampleId);
   }
   const byTestType = [...testTypes.entries()]
-    .map(([label, counts]) => ({ label, ...counts }))
+    .map(([label, row]) => ({
+      label,
+      samples: row.samples.size,
+      tests: row.tests,
+      reports: row.reports,
+      // Numerically, so 985/26 follows 984/26 instead of 9841/26.
+      reportNumbers: [...row.reportNumbers].sort((a, b) => a.localeCompare(b, "sq", { numeric: true }))
+    }))
     .sort((a, b) => b.tests - a.tests || b.reports - a.reports);
 
   // --- by sample type -----------------------------------------------------
@@ -346,62 +498,73 @@ export function buildClientAnalysis(
   // --- concrete strengths -------------------------------------------------
   const concrete = summariseConcrete(source.concreteTests, periodTests, sampleById);
 
-  const reportByTest = new Map(periodReports.map((report) => [report.testId, report]));
+  // Which certificates cover this client's work, drafts included: a number is
+  // reserved for a set the moment its report is drafted, and the set should
+  // name it. Rejected reports are left out — that number was never issued.
+  // Read off the whole register rather than the period's reports, because a set
+  // broken on the 28th is reported in the following month and its number
+  // exists all the same; naming it is what lets the client find the document.
+  const reportsByTest = new Map<string, Report[]>();
+  for (const report of source.reports) {
+    if (report.reportStatus === "Rejected" || report.reportKind) continue;
+    if (report.clientId !== clientId && !sampleById.has(report.sampleId)) continue;
+    reportsByTest.set(report.testId, [...(reportsByTest.get(report.testId) ?? []), report]);
+  }
   // Resolved over the client's whole concrete register rather than the period's
   // tests, because the plant is typed on whichever worksheet the technician had
   // open — often the 7-day one, which a 28-day period does not contain.
   const plantBySample = batchingPlantsBySample(source.concreteTests, source.tests);
-  const concreteRows: ConcreteCubeRow[] = periodTests
-    .map((test): ConcreteCubeRow | undefined => {
-      const result = source.concreteTests.find((row) => row.testId === test.id);
-      if (!result) return undefined;
-      const sample = sampleById.get(test.sampleId);
-      const specimens = result.specimens?.length ? result.specimens : undefined;
-      // One line per cube. Older tests hold a single result rather than a
-      // specimen list, so they become a set of one rather than disappearing.
-      const cubes: ConcreteCubeLine[] = specimens
-        ? specimens.map((specimen) => ({
-            specimenCode: specimen.specimenCode,
-            ageDays: specimen.ageDays,
-            weightKg: specimen.weightKg,
-            loadKn: specimen.maximumLoadKn,
-            strengthMpa: specimen.compressiveStrengthMpa,
-            truckPlate: plateOnly(specimen.truckPlate ?? "") || undefined,
-            batchingPlant: batchingPlant(specimen.truckPlate)
-          }))
-        : [
-            {
-              specimenCode: sample?.sampleCode ?? "—",
-              ageDays: result.ageDays,
-              weightKg: result.weight,
-              loadKn: result.maximumLoadKn,
-              strengthMpa: result.compressiveStrengthMpa,
-              truckPlate: plateOnly(result.truckPlates?.[0] ?? "") || undefined,
-              batchingPlant: batchingPlant(result.truckPlates?.[0])
-            }
-          ];
-      const strengths = cubes
-        .map((cube) => cube.strengthMpa)
-        .filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0);
-      return {
-        sampleCode: sample?.sampleCode ?? "—",
-        projectName: projectName(test.projectId),
-        // Element as the worksheet recorded it, falling back to how the sample
-        // was described at reception — which is what it is called on site.
-        element: result.element || sample?.sampleDescription || "—",
-        batchingPlant: sample ? plantBySample.get(sample.id) : undefined,
-        strengthClass: result.strengthClass || sample?.notes?.match(/C\d+\/\d+/)?.[0] || "—",
-        castingDate: result.castingDate || sample?.concretingDate || "—",
-        testDate: result.testEndDate || result.testDate || test.completedAt?.slice(0, 10) || "—",
-        ageDays: specimens?.[0]?.ageDays ?? result.ageDays ?? test.scheduledAgeDays,
-        cubes,
-        averageMpa: strengths.length
-          ? round(strengths.reduce((sum, value) => sum + value, 0) / strengths.length, 2)
-          : undefined,
-        reportNumber: reportByTest.get(test.id)?.reportNumber ?? "—"
-      };
-    })
-    .filter((row): row is ConcreteCubeRow => Boolean(row));
+  const concreteRows: ConcreteCubeRow[] = periodTests.flatMap((test): ConcreteCubeRow[] => {
+    const result = source.concreteTests.find((row) => row.testId === test.id);
+    if (!result) return [];
+    const sample = sampleById.get(test.sampleId);
+    const specimens = result.specimens?.length ? result.specimens : undefined;
+    // One line per cube. Older tests hold a single result rather than a
+    // specimen list, so they become a set of one rather than disappearing.
+    const cubes: ConcreteCubeLine[] = specimens
+      ? specimens.map((specimen) => ({
+          specimenCode: specimen.specimenCode,
+          ageDays: specimen.ageDays,
+          weightKg: specimen.weightKg,
+          loadKn: specimen.maximumLoadKn,
+          strengthMpa: specimen.compressiveStrengthMpa,
+          truckPlate: plateOnly(specimen.truckPlate ?? "") || undefined,
+          batchingPlant: batchingPlant(specimen.truckPlate)
+        }))
+      : [
+          {
+            specimenCode: sample?.sampleCode ?? "—",
+            ageDays: result.ageDays,
+            weightKg: result.weight,
+            loadKn: result.maximumLoadKn,
+            strengthMpa: result.compressiveStrengthMpa,
+            truckPlate: plateOnly(result.truckPlates?.[0] ?? "") || undefined,
+            batchingPlant: batchingPlant(result.truckPlates?.[0])
+          }
+        ];
+    const pour = {
+      sampleCode: sample?.sampleCode ?? "—",
+      projectName: projectName(test.projectId),
+      // Element as the worksheet recorded it, falling back to how the sample
+      // was described at reception — which is what it is called on site.
+      element: result.element || sample?.sampleDescription || "—",
+      batchingPlant: sample ? plantBySample.get(sample.id) : undefined,
+      strengthClass: result.strengthClass || sample?.notes?.match(/C\d+\/\d+/)?.[0] || "—",
+      castingDate: result.castingDate || sample?.concretingDate || "—",
+      testDate: result.testEndDate || result.testDate || test.completedAt?.slice(0, 10) || "—",
+      ageDays: specimens?.[0]?.ageDays ?? result.ageDays ?? test.scheduledAgeDays
+    };
+    // One row per certificate rather than one per test, and the average with
+    // it: six cubes from one pour are two reports of three, each declaring its
+    // own mean, and the sheet used to print one of those numbers against all
+    // six — or against fifty, on a pour that ran to fifty.
+    return specimenSets(cubes, (cube) => cube.specimenCode, reportsByTest.get(test.id) ?? []).map((set) => ({
+      ...pour,
+      cubes: set.items,
+      averageMpa: mean(set.items.map((cube) => cube.strengthMpa)),
+      reportNumber: set.reportNumber
+    }));
+  });
 
   // Reading order is the pour: when it was cast, then which register number,
   // then 7-day before 28-day — the sequence the client's own site diary runs in.
@@ -409,8 +572,71 @@ export function buildClientAnalysis(
     (a: ConcreteCubeRow, b: ConcreteCubeRow) =>
       a.castingDate.localeCompare(b.castingDate) ||
       a.sampleCode.localeCompare(b.sampleCode) ||
-      (a.ageDays ?? 0) - (b.ageDays ?? 0)
+      (a.ageDays ?? 0) - (b.ageDays ?? 0) ||
+      // Two certificates off one pour at one age: keep them in the order they
+      // were numbered, so the sheet reads the way the documents are filed.
+      a.reportNumber.localeCompare(b.reportNumber, "sq", { numeric: true })
   );
+
+  // --- steel, read the same way as the cubes --------------------------------
+  //
+  // A bundle of reinforcement is tested bar by bar and certified by diameter,
+  // three bars to a certificate, so the set here is the certificate's set and
+  // its averages are the figures that certificate declares.
+  const steelRows: SteelBarRow[] = (source.steelTests ?? []).length
+    ? periodTests.flatMap((test): SteelBarRow[] => {
+        const steel = source.steelTests?.find((row) => row.testId === test.id);
+        if (!steel?.specimens?.length) return [];
+        const sample = sampleById.get(test.sampleId);
+        const bars: SteelBarLine[] = steel.specimens.map((specimen) => {
+          const yieldStrengthMpa = positive(specimen.yieldStrengthMpa);
+          const tensileStrengthMpa = positive(specimen.tensileStrengthMpa);
+          return {
+            specimenCode: specimen.specimenCode,
+            nominalDiameterMm: positive(specimen.nominalDiameterMm),
+            actualDiameterMm: positive(specimen.actualDiameterMm),
+            unitWeightKgPerM: positive(specimen.unitWeightKgPerM),
+            yieldStrengthMpa,
+            tensileStrengthMpa,
+            // Computed rather than stored, exactly as the certificate computes
+            // it, so the two documents cannot disagree.
+            ratio:
+              yieldStrengthMpa && tensileStrengthMpa ? round(tensileStrengthMpa / yieldStrengthMpa, 2) : undefined,
+            elongationPercent: positive(specimen.elongationPercent)
+          };
+        });
+        const bundle = {
+          sampleCode: sample?.sampleCode ?? "—",
+          projectName: projectName(test.projectId),
+          element: sample?.sampleDescription || sample?.sampleType || "Shufër çeliku",
+          supplyDate: steel.supplyDate || "—",
+          testDate: steel.testEndDate || steel.testStartDate || test.completedAt?.slice(0, 10) || "—"
+        };
+        return specimenSets(bars, (bar) => bar.specimenCode, reportsByTest.get(test.id) ?? []).map((set) => ({
+          ...bundle,
+          // The certificate's own diameter: a set is cut by diameter before it
+          // is cut into threes, so every bar in it is the same size.
+          nominalDiameterMm: set.items[0]?.nominalDiameterMm ?? set.items[0]?.actualDiameterMm,
+          bars: set.items,
+          averageYieldMpa: mean(set.items.map((bar) => bar.yieldStrengthMpa)),
+          averageTensileMpa: mean(set.items.map((bar) => bar.tensileStrengthMpa)),
+          averageRatio: mean(set.items.map((bar) => bar.ratio)),
+          averageElongationPercent: mean(set.items.map((bar) => bar.elongationPercent)),
+          reportNumber: set.reportNumber
+        }));
+      })
+    : [];
+
+  // Chronological like the cube sheet, then by register number and diameter.
+  steelRows.sort(
+    (a, b) =>
+      a.testDate.localeCompare(b.testDate) ||
+      a.sampleCode.localeCompare(b.sampleCode) ||
+      (a.nominalDiameterMm ?? 0) - (b.nominalDiameterMm ?? 0) ||
+      a.reportNumber.localeCompare(b.reportNumber, "sq", { numeric: true })
+  );
+
+  const steel = summariseSteel(steelRows);
 
   // --- the invoice line ---------------------------------------------------
   //
@@ -462,6 +688,8 @@ export function buildClientAnalysis(
     byMonth,
     concrete,
     concreteRows,
+    steel,
+    steelRows,
     reportRows,
     pricing
   };
@@ -601,6 +829,28 @@ function summariseConcrete(
         averageStrengthMpa: round(list.reduce((sum, value) => sum + value, 0) / list.length, 2)
       }))
       .sort((a, b) => b.specimens - a.specimens || a.strengthClass.localeCompare(b.strengthClass))
+  };
+}
+
+/**
+ * Steel across the period, averaged over every bar that was pulled.
+ *
+ * Averaged across diameters on purpose: yield and tensile strength are
+ * properties of the steel and not of the bar's size, so one figure for the
+ * month is a figure about the material the client was supplied. Elongation and
+ * the Rm/Re ratio are the same. What is NOT averaged here is conformity — the
+ * grade and its limits are printed on each certificate, where the comparison
+ * belongs.
+ */
+function summariseSteel(rows: SteelBarRow[]): SteelSummary | undefined {
+  const bars = rows.flatMap((row) => row.bars);
+  if (!bars.length) return undefined;
+  return {
+    specimens: bars.length,
+    averageYieldMpa: mean(bars.map((bar) => bar.yieldStrengthMpa)),
+    averageTensileMpa: mean(bars.map((bar) => bar.tensileStrengthMpa)),
+    averageRatio: mean(bars.map((bar) => bar.ratio)),
+    averageElongationPercent: mean(bars.map((bar) => bar.elongationPercent))
   };
 }
 

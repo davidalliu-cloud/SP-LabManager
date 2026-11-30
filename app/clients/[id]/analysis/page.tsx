@@ -30,6 +30,11 @@ function shortTestLabel(label: string) {
   return `${(space > 12 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
+/** A measured figure to the places it is reported to, or a dash. */
+function figure(value: number | undefined, places = 2) {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value.toFixed(places) : "—";
+}
+
 /**
  * Përmbledhje e punës për klientin — the analysis that goes to a client each
  * month, and the sheet that goes in front of an invoice.
@@ -470,6 +475,49 @@ export default function ClientAnalysisPage() {
 
         </div>
 
+        {analysis.byTestType.length ? (
+          <section className="surface-card overflow-hidden">
+            <header className="flex items-baseline justify-between gap-3 border-b border-line bg-lab-porcelain px-4 py-2.5">
+              <div>
+                <h2 className="text-sm font-semibold text-ink">Raportet sipas tipit të testit</h2>
+                <p className="text-xs text-muted">
+                  Mostrat, testet dhe numrat e raporteve për çdo tip testimi.
+                </p>
+              </div>
+              <span className="whitespace-nowrap text-xs text-muted">{analysis.byTestType.length} tipe</span>
+            </header>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[46rem] text-sm">
+                <thead className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
+                  <tr>
+                    <th className="px-4 py-2">Testimi</th>
+                    <th className="px-4 py-2 text-right">Mostra</th>
+                    <th className="px-4 py-2 text-right">Teste</th>
+                    <th className="px-4 py-2 text-right">Raporte</th>
+                    <th className="px-4 py-2">Nr. e raporteve</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {analysis.byTestType.map((row) => (
+                    <tr key={row.label} className="border-b border-line/70 last:border-0">
+                      <td className="px-4 py-2.5 align-top text-ink">{row.label}</td>
+                      <td className="px-4 py-2.5 text-right align-top tabular-nums">{row.samples}</td>
+                      <td className="px-4 py-2.5 text-right align-top tabular-nums">{row.tests}</td>
+                      <td className="px-4 py-2.5 text-right align-top tabular-nums">{row.reports}</td>
+                      {/* Listed, not counted twice: the count is already in the
+                          column beside it, and what a client needs here is the
+                          numbers themselves to tick off against their file. */}
+                      <td className="px-4 py-2.5 align-top text-[12px] leading-5 tabular-nums text-muted">
+                        {row.reportNumbers.length ? row.reportNumbers.join(", ") : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ) : null}
+
         {analysis.bySampleType.length ? (
           <section className="surface-card overflow-hidden">
             <header className="flex items-baseline justify-between gap-3 border-b border-line bg-lab-porcelain px-4 py-2.5">
@@ -589,8 +637,8 @@ export default function ClientAnalysisPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {analysis.concreteRows.flatMap((row, rowIndex) =>
-                    row.cubes.map((cube, cubeIndex) => (
+                  {analysis.concreteRows.flatMap((row, rowIndex) => [
+                    ...row.cubes.map((cube, cubeIndex) => (
                       <tr
                         key={`${row.sampleCode}-${row.ageDays}-${rowIndex}-${cube.specimenCode}-${cubeIndex}`}
                         className={cubeIndex === 0 ? "border-t border-line" : ""}
@@ -629,14 +677,128 @@ export default function ClientAnalysisPage() {
                         <td className="px-3 py-1.5 text-[11px] uppercase">{cube.truckPlate ?? "—"}</td>
                         <td className="whitespace-nowrap px-3 py-1.5 tabular-nums">{row.reportNumber}</td>
                       </tr>
-                    ))
-                  )}
+                    )),
+                    /* The set's own average, which is the figure its certificate
+                       declares — and, until the sets were cut per certificate,
+                       a figure this sheet could not have stated honestly. */
+                    <tr key={`${row.sampleCode}-${rowIndex}-average`} className="bg-lab-porcelain/60 font-semibold">
+                      <td className="px-3 py-1.5 text-ink" colSpan={9}>
+                        Mesatarja e setit — {row.sampleCode}
+                        {row.strengthClass && row.strengthClass !== "—" ? ` · ${row.strengthClass}` : ""}
+                      </td>
+                      <td className="px-3 py-1.5 text-right tabular-nums text-ink">{figure(row.averageMpa)}</td>
+                      <td className="px-3 py-1.5" />
+                      <td className="whitespace-nowrap px-3 py-1.5 tabular-nums">{row.reportNumber}</td>
+                    </tr>
+                  ])}
                 </tbody>
               </table>
             </div>
             <p className="border-t border-line px-4 py-2 text-[11px] leading-5 text-muted">
               Mesatarja është e kubikëve të këtij seti. Konformiteti me klasën vlerësohet sipas EN 206 mbi të gjithë
               derdhjen dhe nuk deklarohet këtu.
+            </p>
+          </section>
+        ) : null}
+
+        {analysis.steelRows.length ? (
+          <section className="surface-card overflow-hidden">
+            <header className="flex items-baseline justify-between gap-3 border-b border-line bg-lab-porcelain px-4 py-2.5">
+              <div>
+                <h2 className="text-sm font-semibold text-ink">Karakteristikat mekanike — shufra çeliku</h2>
+                <p className="text-xs text-muted">
+                  Çdo set shufrash: diametri, pesha njësi, rrjedhshmëria, tërheqja dhe zgjatimi.
+                </p>
+              </div>
+              <span className="whitespace-nowrap text-xs text-muted">
+                {analysis.steelRows.reduce((sum, row) => sum + row.bars.length, 0)} shufra ·{" "}
+                {analysis.steelRows.length} sete
+                {analysis.steel
+                  ? ` · mesataret Re ${figure(analysis.steel.averageYieldMpa, 1)} MPa · Rm ${figure(
+                      analysis.steel.averageTensileMpa,
+                      1
+                    )} MPa · Rm/Re ${figure(analysis.steel.averageRatio)} · A ${figure(
+                      analysis.steel.averageElongationPercent,
+                      1
+                    )}%`
+                  : ""}
+              </span>
+            </header>
+            <div className="overflow-x-auto">
+              {/* One line per bar, as the cube sheet has one line per cube, and
+                  then the set's own averages — which are the four figures its
+                  certificate declares. */}
+              <table className="w-full min-w-[64rem] text-[12px]">
+                <thead className="border-b border-line text-left text-[10px] uppercase tracking-wide text-muted">
+                  <tr>
+                    <th className="px-3 py-2">Kampioni</th>
+                    <th className="px-3 py-2">Objekti / elementi</th>
+                    <th className="px-3 py-2 text-right">Ø nom. (mm)</th>
+                    <th className="px-3 py-2 text-right">Ø real (mm)</th>
+                    <th className="px-3 py-2 text-right">Pn (kg/m)</th>
+                    <th className="px-3 py-2 text-right">Re (MPa)</th>
+                    <th className="px-3 py-2 text-right">Rm (MPa)</th>
+                    <th className="px-3 py-2 text-right">Rm/Re</th>
+                    <th className="px-3 py-2 text-right">A (%)</th>
+                    <th className="px-3 py-2">Prova</th>
+                    <th className="px-3 py-2">Raporti</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {analysis.steelRows.flatMap((row, rowIndex) => [
+                    ...row.bars.map((bar, barIndex) => (
+                      <tr
+                        key={`${row.sampleCode}-${rowIndex}-${bar.specimenCode}-${barIndex}`}
+                        className={barIndex === 0 ? "border-t border-line" : ""}
+                      >
+                        <td className="whitespace-nowrap px-3 py-1.5 font-semibold tabular-nums text-ink">
+                          {bar.specimenCode}
+                        </td>
+                        <td className="px-3 py-1.5 text-ink">
+                          {row.element}
+                          {row.projectName && row.projectName !== "—" ? (
+                            <span className="block text-[11px] text-muted">{row.projectName}</span>
+                          ) : null}
+                        </td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">
+                          {bar.nominalDiameterMm ? `Ø ${figure(bar.nominalDiameterMm, 0)}` : "—"}
+                        </td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{figure(bar.actualDiameterMm)}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{figure(bar.unitWeightKgPerM, 3)}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{figure(bar.yieldStrengthMpa, 1)}</td>
+                        <td className="px-3 py-1.5 text-right font-semibold tabular-nums text-ink">
+                          {figure(bar.tensileStrengthMpa, 1)}
+                        </td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{figure(bar.ratio)}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{figure(bar.elongationPercent, 1)}</td>
+                        <td className="whitespace-nowrap px-3 py-1.5 tabular-nums">{formatEuropeanDate(row.testDate)}</td>
+                        <td className="whitespace-nowrap px-3 py-1.5 tabular-nums">{row.reportNumber}</td>
+                      </tr>
+                    )),
+                    <tr key={`${row.sampleCode}-${rowIndex}-average`} className="bg-lab-porcelain/60 font-semibold">
+                      <td className="px-3 py-1.5 text-ink" colSpan={5}>
+                        Mesatarja e setit — {row.sampleCode}
+                        {row.nominalDiameterMm ? ` · Ø ${figure(row.nominalDiameterMm, 0)} mm` : ""}
+                      </td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">{figure(row.averageYieldMpa, 1)}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums text-ink">
+                        {figure(row.averageTensileMpa, 1)}
+                      </td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">{figure(row.averageRatio)}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">
+                        {figure(row.averageElongationPercent, 1)}
+                      </td>
+                      <td className="px-3 py-1.5" />
+                      <td className="whitespace-nowrap px-3 py-1.5 tabular-nums">{row.reportNumber}</td>
+                    </tr>
+                  ])}
+                </tbody>
+              </table>
+            </div>
+            <p className="border-t border-line px-4 py-2 text-[11px] leading-5 text-muted">
+              Re — rrjedhshmëria, Rm — rezistenca në tërheqje, A — zgjatimi pas këputjes, Pn — pesha njësi. Mesatarja
+              është e shufrave të këtij seti, si në raportin përkatës. Klasa e çelikut dhe kufijtë e saj deklarohen në
+              raportin e testimit.
             </p>
           </section>
         ) : null}

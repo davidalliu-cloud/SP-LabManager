@@ -257,22 +257,43 @@ export async function buildSummaryPdf(input: SummaryPdfInput): Promise<Blob> {
     y += 6;
   }
 
-  // --- cubes, one line each ------------------------------------------------
-  const cubeLines = analysis.concreteRows.flatMap((row) => row.cubes.map((cube) => ({ row, cube })));
+  // --- cubes, one line each, and the set's average under it -----------------
+  type CubeLine =
+    | { kind: "cube"; row: ClientAnalysis["concreteRows"][number]; cube: ClientAnalysis["concreteRows"][number]["cubes"][number] }
+    | { kind: "average"; row: ClientAnalysis["concreteRows"][number] };
+
+  const cubeLines: CubeLine[] = analysis.concreteRows.flatMap((row) => [
+    ...row.cubes.map((cube) => ({ kind: "cube" as const, row, cube })),
+    { kind: "average" as const, row }
+  ]);
   const number = (value: number | undefined, places: number) =>
     typeof value === "number" && Number.isFinite(value) && value > 0 ? value.toFixed(places) : "—";
+  /** A per-cube cell; blank on the average line, which measures nothing. */
+  const cubeValue = (
+    line: CubeLine,
+    read: (cube: ClientAnalysis["concreteRows"][number]["cubes"][number]) => string
+  ) => (line.kind === "cube" ? read(line.cube) : "");
 
-  table<(typeof cubeLines)[number]>(
+  table<CubeLine>(
     "Rezistenca në shtypje — kubikë betoni",
     [
       // Widths sum to the 277mm content width, and each header is short enough
       // to print inside its own column — a truncated column heading is the one
       // piece of text on the page a reader cannot infer from context.
-      { header: "Kubi", width: 36, value: ({ cube }) => cube.specimenCode },
+      {
+        header: "Kubi",
+        width: 36,
+        value: (line) => (line.kind === "cube" ? line.cube.specimenCode : "Mesatarja e setit")
+      },
       {
         header: "Objekti / elementi",
         width: 52,
-        value: ({ row }) => [row.element, row.projectName !== "—" ? row.projectName : ""].filter(Boolean).join(" · ")
+        value: (line) =>
+          line.kind === "cube"
+            ? [line.row.element, line.row.projectName !== "—" ? line.row.projectName : ""]
+                .filter(Boolean)
+                .join(" · ")
+            : line.row.sampleCode
       },
       // Which plant mixed the concrete, so a client reading down the month can
       // see whether a run of low results came off one of theirs. Per cube where
@@ -281,20 +302,187 @@ export async function buildSummaryPdf(input: SummaryPdfInput): Promise<Blob> {
       {
         header: "Impianti",
         width: 20,
-        value: ({ row, cube }) => cube.batchingPlant ?? row.batchingPlant ?? "—"
+        value: (line) => cubeValue(line, (cube) => cube.batchingPlant ?? line.row.batchingPlant ?? "—")
       },
-      { header: "Klasa", width: 17, value: ({ row }) => row.strengthClass },
-      { header: "Betonimi", width: 21, value: ({ row }) => formatEuropeanDate(row.castingDate) },
-      { header: "Prova", width: 21, value: ({ row }) => formatEuropeanDate(row.testDate) },
-      { header: "Mosha", width: 14, align: "right", value: ({ cube }) => (cube.ageDays ? `${cube.ageDays} d` : "—") },
-      { header: "Pesha (kg)", width: 19, align: "right", value: ({ cube }) => number(cube.weightKg, 2) },
-      { header: "Ngark. (kN)", width: 21, align: "right", value: ({ cube }) => number(cube.loadKn, 1) },
-      { header: "Rez. (MPa)", width: 24, align: "right", value: ({ cube }) => number(cube.strengthMpa, 2) },
-      { header: "Targa", width: 19, value: ({ cube }) => cube.truckPlate ?? "—" },
-      { header: "Raporti", width: 13, value: ({ row }) => row.reportNumber }
+      { header: "Klasa", width: 17, value: (line) => line.row.strengthClass },
+      {
+        header: "Betonimi",
+        width: 21,
+        value: (line) => (line.kind === "cube" ? formatEuropeanDate(line.row.castingDate) : "")
+      },
+      {
+        header: "Prova",
+        width: 21,
+        value: (line) => (line.kind === "cube" ? formatEuropeanDate(line.row.testDate) : "")
+      },
+      {
+        header: "Mosha",
+        width: 14,
+        align: "right",
+        value: (line) => cubeValue(line, (cube) => (cube.ageDays ? `${cube.ageDays} d` : "—"))
+      },
+      {
+        header: "Pesha (kg)",
+        width: 19,
+        align: "right",
+        value: (line) => cubeValue(line, (cube) => number(cube.weightKg, 2))
+      },
+      {
+        header: "Ngark. (kN)",
+        width: 21,
+        align: "right",
+        value: (line) => cubeValue(line, (cube) => number(cube.loadKn, 1))
+      },
+      {
+        header: "Rez. (MPa)",
+        width: 24,
+        align: "right",
+        value: (line) =>
+          line.kind === "cube" ? number(line.cube.strengthMpa, 2) : number(line.row.averageMpa, 2)
+      },
+      { header: "Targa", width: 19, value: (line) => cubeValue(line, (cube) => cube.truckPlate ?? "—") },
+      { header: "Raporti", width: 13, value: (line) => line.row.reportNumber }
     ],
     cubeLines,
-    "Konformiteti me klasën vlerësohet sipas EN 206 mbi të gjithë derdhjen dhe nuk deklarohet në këtë përmbledhje."
+    "Mesatarja është e kubikëve të këtij seti. Konformiteti me klasën vlerësohet sipas EN 206 mbi të gjithë derdhjen dhe nuk deklarohet në këtë përmbledhje."
+  );
+
+  // --- steel, one line per bar and the set's own averages -------------------
+  //
+  // The averages are a row of the table rather than a line of prose under it,
+  // because they are what the certificate for that set declares and the client
+  // reads them against the three bars immediately above.
+  type SteelLine =
+    | { kind: "bar"; row: ClientAnalysis["steelRows"][number]; bar: ClientAnalysis["steelRows"][number]["bars"][number] }
+    | { kind: "average"; row: ClientAnalysis["steelRows"][number] };
+
+  const steelLines: SteelLine[] = analysis.steelRows.flatMap((row) => [
+    ...row.bars.map((bar) => ({ kind: "bar" as const, row, bar })),
+    { kind: "average" as const, row }
+  ]);
+
+  const barValue = (line: SteelLine, read: (bar: ClientAnalysis["steelRows"][number]["bars"][number]) => string) =>
+    line.kind === "bar" ? read(line.bar) : "";
+
+  table<SteelLine>(
+    "Karakteristikat mekanike — shufra çeliku",
+    [
+      {
+        header: "Kampioni",
+        width: 30,
+        value: (line) => (line.kind === "bar" ? line.bar.specimenCode : "Mesatarja e setit")
+      },
+      {
+        header: "Objekti / elementi",
+        width: 80,
+        value: (line) =>
+          line.kind === "bar"
+            ? [line.row.element, line.row.projectName !== "—" ? line.row.projectName : ""].filter(Boolean).join(" · ")
+            : [line.row.sampleCode, line.row.nominalDiameterMm ? `Ø ${line.row.nominalDiameterMm} mm` : ""]
+                .filter(Boolean)
+                .join(" · ")
+      },
+      {
+        header: "Ø nom.",
+        width: 18,
+        align: "right",
+        value: (line) => barValue(line, (bar) => (bar.nominalDiameterMm ? String(bar.nominalDiameterMm) : "—"))
+      },
+      {
+        header: "Ø real",
+        width: 18,
+        align: "right",
+        value: (line) => barValue(line, (bar) => number(bar.actualDiameterMm, 2))
+      },
+      {
+        header: "Pn (kg/m)",
+        width: 20,
+        align: "right",
+        value: (line) => barValue(line, (bar) => number(bar.unitWeightKgPerM, 3))
+      },
+      {
+        header: "Re (MPa)",
+        width: 20,
+        align: "right",
+        value: (line) =>
+          line.kind === "bar" ? number(line.bar.yieldStrengthMpa, 1) : number(line.row.averageYieldMpa, 1)
+      },
+      {
+        header: "Rm (MPa)",
+        width: 20,
+        align: "right",
+        value: (line) =>
+          line.kind === "bar" ? number(line.bar.tensileStrengthMpa, 1) : number(line.row.averageTensileMpa, 1)
+      },
+      {
+        header: "Rm/Re",
+        width: 16,
+        align: "right",
+        value: (line) => (line.kind === "bar" ? number(line.bar.ratio, 2) : number(line.row.averageRatio, 2))
+      },
+      {
+        header: "A (%)",
+        width: 15,
+        align: "right",
+        value: (line) =>
+          line.kind === "bar" ? number(line.bar.elongationPercent, 1) : number(line.row.averageElongationPercent, 1)
+      },
+      {
+        header: "Prova",
+        width: 22,
+        value: (line) => (line.kind === "bar" ? formatEuropeanDate(line.row.testDate) : "")
+      },
+      { header: "Raporti", width: 18, value: (line) => line.row.reportNumber }
+    ],
+    steelLines,
+    "Re — rrjedhshmëria, Rm — tërheqja, A — zgjatimi pas këputjes, Pn — pesha njësi. Klasa e çelikut dhe kufijtë e saj deklarohen në raportin e testimit."
+  );
+
+  // --- by test type, with the certificate numbers named ---------------------
+  //
+  // The numbers are wrapped across as many rows as they need rather than cut
+  // with an ellipsis: a truncated list of report numbers is worse than none,
+  // since the client cannot tell which ones were dropped. Measured against the
+  // real column width in the real font, so a row is filled and never overrun.
+  const NUMBERS_WIDTH = 117;
+  pdf.setFont("helvetica", "normal");
+  pdf.setFontSize(7.5);
+  function wrapNumbers(numbers: string[]) {
+    const lines: string[][] = [];
+    let current: string[] = [];
+    for (const value of numbers) {
+      if (current.length && pdf.getTextWidth([...current, value].join(", ")) > NUMBERS_WIDTH - 2) {
+        lines.push(current);
+        current = [value];
+      } else {
+        current.push(value);
+      }
+    }
+    if (current.length) lines.push(current);
+    return lines.length ? lines : [[]];
+  }
+
+  type TestTypeLine = { row: ClientAnalysis["byTestType"][number]; numbers: string[]; first: boolean };
+  const testTypeLines: TestTypeLine[] = analysis.byTestType.flatMap((row) =>
+    wrapNumbers(row.reportNumbers).map((numbers, index) => ({ row, numbers, first: index === 0 }))
+  );
+
+  table<TestTypeLine>(
+    "Raportet sipas tipit të testit",
+    [
+      // The counts sit on the first line of a test type only. Repeated down a
+      // wrapped list they would read as separate figures to be added up.
+      { header: "Testimi", width: 110, value: (line) => (line.first ? line.row.label : "") },
+      { header: "Mostra", width: 16, align: "right", value: (line) => (line.first ? String(line.row.samples) : "") },
+      { header: "Teste", width: 16, align: "right", value: (line) => (line.first ? String(line.row.tests) : "") },
+      { header: "Raporte", width: 18, align: "right", value: (line) => (line.first ? String(line.row.reports) : "") },
+      {
+        header: "Nr. e raporteve",
+        width: NUMBERS_WIDTH,
+        value: (line) => (line.numbers.length ? line.numbers.join(", ") : line.first ? "—" : "")
+      }
+    ],
+    testTypeLines
   );
 
   // --- by sample type ------------------------------------------------------
