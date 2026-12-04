@@ -444,7 +444,7 @@ export async function buildSummaryPdf(input: SummaryPdfInput): Promise<Blob> {
   // with an ellipsis: a truncated list of report numbers is worse than none,
   // since the client cannot tell which ones were dropped. Measured against the
   // real column width in the real font, so a row is filled and never overrun.
-  const NUMBERS_WIDTH = 117;
+  const NUMBERS_WIDTH = 67;
   pdf.setFont("helvetica", "normal");
   pdf.setFontSize(7.5);
   function wrapNumbers(numbers: string[]) {
@@ -476,6 +476,18 @@ export async function buildSummaryPdf(input: SummaryPdfInput): Promise<Blob> {
       { header: "Mostra", width: 16, align: "right", value: (line) => (line.first ? String(line.row.samples) : "") },
       { header: "Teste", width: 16, align: "right", value: (line) => (line.first ? String(line.row.tests) : "") },
       { header: "Raporte", width: 18, align: "right", value: (line) => (line.first ? String(line.row.reports) : "") },
+      {
+        // The compressive-strength spread, on the first line only, for the test
+        // types that give a number; blank for the rest.
+        header: "Rezultati (MPa)",
+        width: 50,
+        value: (line) =>
+          line.first && line.row.result
+            ? `${line.row.result.averageMpa} · ${line.row.result.minMpa}–${line.row.result.maxMpa}`
+            : line.first
+              ? "—"
+              : ""
+      },
       {
         header: "Nr. e raporteve",
         width: NUMBERS_WIDTH,

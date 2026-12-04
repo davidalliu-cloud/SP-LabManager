@@ -423,8 +423,10 @@ export default function ClientAnalysisPage() {
         <div className="grid gap-6 lg:grid-cols-2">
         {analysis.byTestType.length ? (
           <section className="summary-chart surface-card p-4">
-            <h2 className="text-sm font-semibold text-ink">Testet sipas tipit</h2>
-            <p className="mt-0.5 text-xs text-muted">Teste të përfunduara dhe raporte të lëshuara në periudhë.</p>
+            <h2 className="text-sm font-semibold text-ink">Mostra, teste dhe raporte sipas tipit</h2>
+            <p className="mt-0.5 text-xs text-muted">
+              Mostra të testuara, teste të përfunduara dhe raporte të lëshuara në periudhë, për çdo tip testi.
+            </p>
             <div className="mt-4 h-80">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={analysis.byTestType} margin={{ left: 8, right: 16, top: 4, bottom: 4 }}>
@@ -444,6 +446,7 @@ export default function ClientAnalysisPage() {
                   <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                   <Tooltip />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
+                  <Bar dataKey="samples" name="Mostra" fill="#1F4E79" radius={[3, 3, 0, 0]} />
                   <Bar dataKey="tests" name="Teste" fill="#6B1D3F" radius={[3, 3, 0, 0]} />
                   <Bar dataKey="reports" name="Raporte" fill="#C9A227" radius={[3, 3, 0, 0]} />
                 </BarChart>
@@ -494,6 +497,7 @@ export default function ClientAnalysisPage() {
                     <th className="px-4 py-2 text-right">Mostra</th>
                     <th className="px-4 py-2 text-right">Teste</th>
                     <th className="px-4 py-2 text-right">Raporte</th>
+                    <th className="px-4 py-2">Rezultati (MPa)</th>
                     <th className="px-4 py-2">Nr. e raporteve</th>
                   </tr>
                 </thead>
@@ -504,6 +508,19 @@ export default function ClientAnalysisPage() {
                       <td className="px-4 py-2.5 text-right align-top tabular-nums">{row.samples}</td>
                       <td className="px-4 py-2.5 text-right align-top tabular-nums">{row.tests}</td>
                       <td className="px-4 py-2.5 text-right align-top tabular-nums">{row.reports}</td>
+                      {/* Shown only for test types that produce a number — the
+                          compressive-strength spread. Blank for the rest. */}
+                      <td className="px-4 py-2.5 align-top text-[12px] leading-5 tabular-nums">
+                        {row.result ? (
+                          <span className="text-ink">
+                            mes. <span className="font-semibold">{row.result.averageMpa}</span> · min{" "}
+                            {row.result.minMpa} · maks {row.result.maxMpa}
+                            <span className="ml-1 text-muted">({row.result.specimens})</span>
+                          </span>
+                        ) : (
+                          <span className="text-muted">—</span>
+                        )}
+                      </td>
                       {/* Listed, not counted twice: the count is already in the
                           column beside it, and what a client needs here is the
                           numbers themselves to tick off against their file. */}

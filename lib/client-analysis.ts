@@ -56,6 +56,8 @@ export type ClientAnalysis = {
     tests: number;
     reports: number;
     reportNumbers: string[];
+    /** Compressive-strength spread, where the type produces a numeric result. */
+    result?: { specimens: number; averageMpa: number; minMpa: number; maxMpa: number };
   }>;
   /**
    * The same three counts against the material, not the test.
@@ -450,15 +452,47 @@ export function buildClientAnalysis(
     // beside it rather than only the part of it that was tested in the period.
     row.samples.add(report.sampleId);
   }
+  // Compressive-strength results carried per test type, so the summary can show
+  // the avg/min/max spread beside the counts wherever the type gives a number.
+  // Grouped by the test's own type — one row per type, not per strength class.
+  const periodTestById = new Map(periodTests.map((test) => [test.id, test]));
+  const strengthsByType = new Map<string, number[]>();
+  for (const concrete of source.concreteTests) {
+    const test = periodTestById.get(concrete.testId);
+    if (!test) continue;
+    const values = concrete.specimens?.length
+      ? concrete.specimens.map((specimen) => specimen.compressiveStrengthMpa)
+      : [concrete.compressiveStrengthMpa];
+    for (const value of values) {
+      if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+        const list = strengthsByType.get(test.testType) ?? [];
+        list.push(value);
+        strengthsByType.set(test.testType, list);
+      }
+    }
+  }
+
   const byTestType = [...testTypes.entries()]
-    .map(([label, row]) => ({
-      label,
-      samples: row.samples.size,
-      tests: row.tests,
-      reports: row.reports,
-      // Numerically, so 985/26 follows 984/26 instead of 9841/26.
-      reportNumbers: [...row.reportNumbers].sort((a, b) => a.localeCompare(b, "sq", { numeric: true }))
-    }))
+    .map(([label, row]) => {
+      const strengths = strengthsByType.get(label);
+      const result = strengths?.length
+        ? {
+            specimens: strengths.length,
+            averageMpa: round(strengths.reduce((sum, value) => sum + value, 0) / strengths.length, 2),
+            minMpa: round(Math.min(...strengths), 2),
+            maxMpa: round(Math.max(...strengths), 2)
+          }
+        : undefined;
+      return {
+        label,
+        samples: row.samples.size,
+        tests: row.tests,
+        reports: row.reports,
+        // Numerically, so 985/26 follows 984/26 instead of 9841/26.
+        reportNumbers: [...row.reportNumbers].sort((a, b) => a.localeCompare(b, "sq", { numeric: true })),
+        result
+      };
+    })
     .sort((a, b) => b.tests - a.tests || b.reports - a.reports);
 
   // --- by sample type -----------------------------------------------------
