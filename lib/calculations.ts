@@ -27,10 +27,21 @@ export function calculateConcreteCoreResults(input: { diameterMm: number; height
   const contactAreaCm2 = round(exactAreaCm2, 2);
   const heightDiameterRatio = diameterCm ? round(heightCm / diameterCm, 2) : 0;
   const densityKgM3 = exactAreaCm2 && heightCm ? round((input.weightKg / (exactAreaCm2 * heightCm)) * 1_000_000, 0) : 0;
-  const cylindricalStrengthMpa = exactAreaCm2 ? round((input.loadKn / exactAreaCm2) * 10, 2) : 0;
-  const conversionFactor = cylindricalStrengthMpa < 25 ? 0.8 : 0.83;
+  // The stress at failure, load over area. Which strength it *is* depends on
+  // the core's shape, decided below — not on the label.
+  const measuredStrengthMpa = exactAreaCm2 ? round((input.loadKn / exactAreaCm2) * 10, 2) : 0;
+  const conversionFactor = measuredStrengthMpa < 25 ? 0.8 : 0.83;
   const ratioType: "1:1" | "1:2" = Math.abs(heightDiameterRatio - 2) < Math.abs(heightDiameterRatio - 1) ? "1:2" : "1:1";
-  const cubicStrengthMpa = ratioType === "1:2" ? round(cylindricalStrengthMpa / conversionFactor, 2) : round(cylindricalStrengthMpa * conversionFactor, 2);
+  // A 1:2 core (height ≈ 2× diameter) behaves as a cylinder: the measured
+  // stress is the cylindrical strength, and the equivalent cube strength is the
+  // higher figure (cube = cyl / factor). A 1:1 core behaves as a cube: the
+  // measured stress is the cubic strength, and the cylindrical equivalent is
+  // the lower figure (cyl = cube × factor). Either way the cube strength is the
+  // larger of the two — a cube crushes harder than the cylinder it represents.
+  const cylindricalStrengthMpa =
+    ratioType === "1:2" ? measuredStrengthMpa : round(measuredStrengthMpa * conversionFactor, 2);
+  const cubicStrengthMpa =
+    ratioType === "1:2" ? round(measuredStrengthMpa / conversionFactor, 2) : measuredStrengthMpa;
   return {
     diameterCm,
     heightCm,
