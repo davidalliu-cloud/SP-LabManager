@@ -505,11 +505,14 @@ function TestDetailView({ test }: { test: LabTest }) {
         reading3: optionalNumber(form.get(`sp-${index}-r3-${rowIndex}`))
       }))
     }));
+    // A point is real only if the technician gave it a label, a layer, or at
+    // least one reading. The uncertainty field is pre-filled with 1.5, so it must
+    // not count as content — otherwise every seeded-but-untouched point would be
+    // saved and later generate a blank certificate.
     const nonEmpty = points.filter(
       (point) =>
         point.pointLabel.trim() ||
         point.layer.trim() ||
-        point.uncertaintyMpa !== undefined ||
         point.rows.some(
           (row) =>
             row.reading1 !== undefined || row.reading2 !== undefined || row.reading3 !== undefined
