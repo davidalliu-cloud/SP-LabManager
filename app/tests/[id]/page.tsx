@@ -7,12 +7,12 @@ import { PageHeader } from "@/components/ui/page-header";
 import { StageCell } from "@/components/ui/stage-cell";
 import { AggregateFractionCard } from "@/components/samples/aggregate-fraction-card";
 import { testLifecycle } from "@/lib/sample-stage";
-import { getMortarTestKind, isAggregateAcvAccreditedTest, isAggregateBulkDensityAccreditedTest, isAggregateChemicalAccreditedTest, isAggregateDensityAbsorptionAccreditedTest, isAggregateElongationIndexAccreditedTest, isAggregateFillerDensityAccreditedTest, isAggregateFlakinessIndexAccreditedTest, isAggregateFreezeThawAccreditedTest, isAggregateGranulometrySampleType, isAggregateLosAngelesAccreditedTest, isAggregateSandEquivalentAccreditedTest, isAggregateShapeIndexAccreditedTest, isAggregateSoundnessAccreditedTest, isAsphaltAccreditedTest, isAsphaltJobMixAccreditedTest, isAdmixtureAccreditedTest, isMasonryUnitAccreditedTest, isWaterAnalysisAccreditedTest, isSclerometerAccreditedTest, isCementBlaineAstmAccreditedTest, isCementBlaineBsEnAccreditedTest, isCementConsistencyAccreditedTest, isCementStrengthAccreditedTest, isConcreteCoreAccreditedTest, isConcreteDensityAccreditedTest, isConcreteFlexuralAccreditedTest, isConcreteIndirectTensileAccreditedTest, isConcreteWaterPenetrationAccreditedTest, isMortarAccreditedTest, isSteelSampleType, isThermalInsulationAccreditedTest, isMasonryUnitSampleType, isPavingElementAccreditedTest, isPavingElementSampleType, pavingElementKind } from "@/lib/accredited-tests";
+import { getMortarTestKind, isAggregateAcvAccreditedTest, isAggregateBulkDensityAccreditedTest, isAggregateChemicalAccreditedTest, isAggregateDensityAbsorptionAccreditedTest, isAggregateElongationIndexAccreditedTest, isAggregateFillerDensityAccreditedTest, isAggregateFlakinessIndexAccreditedTest, isAggregateFreezeThawAccreditedTest, isAggregateGranulometrySampleType, isAggregateLosAngelesAccreditedTest, isAggregateSandEquivalentAccreditedTest, isAggregateShapeIndexAccreditedTest, isAggregateSoundnessAccreditedTest, isAsphaltAccreditedTest, isAsphaltJobMixAccreditedTest, isAdmixtureAccreditedTest, isMasonryUnitAccreditedTest, isWaterAnalysisAccreditedTest, isSclerometerAccreditedTest, isStaticPlateAccreditedTest, isCementBlaineAstmAccreditedTest, isCementBlaineBsEnAccreditedTest, isCementConsistencyAccreditedTest, isCementStrengthAccreditedTest, isConcreteCoreAccreditedTest, isConcreteDensityAccreditedTest, isConcreteFlexuralAccreditedTest, isConcreteIndirectTensileAccreditedTest, isConcreteWaterPenetrationAccreditedTest, isMortarAccreditedTest, isSteelSampleType, isThermalInsulationAccreditedTest, isMasonryUnitSampleType, isPavingElementAccreditedTest, isPavingElementSampleType, pavingElementKind } from "@/lib/accredited-tests";
 import { admixtureDeterminationsDisagree } from "@/lib/calculations";
 import { formatEuropeanDate } from "@/lib/date-format";
 import { useLabStore } from "@/lib/lab-store";
 import { canEditTestData, canGenerateReportForTest, canReviewTests, canViewClientIdentity } from "@/lib/permissions";
-import type { AsphaltGradationTarget, AsphaltReportKind, LabTest, LabUser, MasonryUnitCategory, MortarTest, MortarTestKind, Sample } from "@/lib/types";
+import type { AsphaltGradationTarget, AsphaltReportKind, LabTest, LabUser, MasonryUnitCategory, MortarTest, MortarTestKind, Sample, StaticPlateLayerType } from "@/lib/types";
 import { ASPHALT_GRADATION_TARGETS, assessGradation, defaultGradationTarget, formatLimit, gradationVerdict, limitAtSieve } from "@/lib/asphalt-gradation-limits";
 import { plateCase } from "@/lib/truck-plates";
 import { THERMAL_SUB_SPECIMEN_COUNT, thermalAverages, thermalSubSpecimens } from "@/lib/thermal-insulation";
@@ -52,6 +52,15 @@ function pavingStrengthDisagrees(entered?: number, crossCheck?: number) {
 const SCLEROMETER_READING_SLOTS = Array.from({ length: 16 }, (_, index) => index + 1);
 const SCLEROMETER_ANGLES = ["0°", "+90°", "-90°", "+45°", "-45°"];
 const MASONRY_UNIT_CATEGORIES: MasonryUnitCategory[] = ["Tullë Qeramike", "Tullë Silikate", "Tullë Betoni", "Bllok Betoni"];
+// The loading curve the plate test records, step by step. These pressures carry
+// the three layer-type modulus intervals — natural 0.05→0.15, subbase 0.15→0.25,
+// base 0.25→0.35 — so every reported Me is read between two rows that exist.
+const STATIC_PLATE_PRESSURES = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35];
+const STATIC_PLATE_LAYER_OPTIONS: Array<{ value: StaticPlateLayerType; label: string }> = [
+  { value: "natural", label: "Shtresë natyrore (0.05 → 0.15 MN/m²)" },
+  { value: "subbase", label: "Nënbazament (0.15 → 0.25 MN/m²)" },
+  { value: "base", label: "Bazament (0.25 → 0.35 MN/m²)" }
+];
 
 /**
  * Who took the sample, and the only two answers there are: the laboratory went
@@ -106,6 +115,7 @@ function TestDetailView({ test }: { test: LabTest }) {
   const admixture = store.admixtureTests.find((item) => item.testId === activeTest.id);
   const waterAnalysis = store.waterAnalysisTests.find((item) => item.testId === activeTest.id);
   const sclerometer = store.sclerometerTests.find((item) => item.testId === activeTest.id);
+  const staticPlate = store.staticPlateTests.find((item) => item.testId === activeTest.id);
   const masonryUnit = store.masonryUnitTests.find((item) => item.testId === activeTest.id);
   const pavingElement = store.pavingElementTests.find((item) => item.testId === activeTest.id);
   const cementStrength = store.cementStrengthTests.find((item) => item.testId === activeTest.id);
@@ -168,6 +178,11 @@ function TestDetailView({ test }: { test: LabTest }) {
   // booked under (e.g. 49), else one.
   const [sclerometerElementCount, setSclerometerElementCount] = useState(
     Math.max(sclerometer?.elements?.length ?? 0, sample?.quantity ?? activeTest.cubeCount ?? 1, 1)
+  );
+  // A static plate sample is tested at a number of points, one certificate each.
+  // Seed the list the same way: saved points, else the booked quantity, else one.
+  const [staticPlatePointCount, setStaticPlatePointCount] = useState(
+    Math.max(staticPlate?.points?.length ?? 0, sample?.quantity ?? activeTest.cubeCount ?? 1, 1)
   );
   // Lo is five diameters, so the column follows the diameter box as it is
   // typed rather than waiting for a save. Only the diameters the technician has
@@ -466,6 +481,53 @@ function TestDetailView({ test }: { test: LabTest }) {
       checkedBy: text("checkedBy"),
       notes: text("notes"),
       elements: nonEmpty
+    });
+  }
+
+  /** One sample, several tested points — each point is its own SL-RA-GJ-7.8/1.6
+   *  report. A blank reading is a comparator not read, so it stays undefined and
+   *  never settles as a false zero; a point with no readings at all is dropped. */
+  function submitStaticPlate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const text = (name: string) => String(form.get(name) ?? "");
+    const points = Array.from({ length: staticPlatePointCount }, (_, index) => ({
+      pointLabel: text(`sp-${index}-label`),
+      layer: text(`sp-${index}-layer`),
+      layerType: (text(`sp-${index}-layerType`) || "subbase") as StaticPlateLayerType,
+      uncertaintyMpa: optionalNumber(form.get(`sp-${index}-u`)),
+      rows: STATIC_PLATE_PRESSURES.map((_, rowIndex) => ({
+        pressureMpa: optionalNumber(form.get(`sp-${index}-p-${rowIndex}`)),
+        reading1: optionalNumber(form.get(`sp-${index}-r1-${rowIndex}`)),
+        reading2: optionalNumber(form.get(`sp-${index}-r2-${rowIndex}`)),
+        reading3: optionalNumber(form.get(`sp-${index}-r3-${rowIndex}`))
+      }))
+    }));
+    const nonEmpty = points.filter(
+      (point) =>
+        point.pointLabel.trim() ||
+        point.layer.trim() ||
+        point.uncertaintyMpa !== undefined ||
+        point.rows.some(
+          (row) =>
+            row.reading1 !== undefined || row.reading2 !== undefined || row.reading3 !== undefined
+        )
+    );
+    store.saveStaticPlateTest(activeTest.id, {
+      standard: text("standard") || "CNR B.U. 146",
+      orderDate: text("orderDate"),
+      testStartDate: text("testStartDate"),
+      testEndDate: text("testEndDate"),
+      testingLocation: text("testingLocation"),
+      temperature: text("temperature"),
+      humidity: text("humidity"),
+      layer: text("layer"),
+      instrumentModel: text("instrumentModel"),
+      instrumentSerial: text("instrumentSerial"),
+      technicianName: text("technicianName"),
+      checkedBy: text("checkedBy"),
+      notes: text("notes"),
+      points: nonEmpty
     });
   }
 
@@ -1441,6 +1503,7 @@ function TestDetailView({ test }: { test: LabTest }) {
   const isAdmixtureTest = isAdmixtureAccreditedTest(activeTest.testType);
   const isWaterAnalysisTest = isWaterAnalysisAccreditedTest(activeTest.testType);
   const isSclerometerTest = isSclerometerAccreditedTest(activeTest.testType);
+  const isStaticPlateTest = isStaticPlateAccreditedTest(activeTest.testType);
   const isMasonryUnitTest = isMasonryUnitAccreditedTest(activeTest.testType) || isMasonryUnitSampleType(sample?.sampleType ?? "");
   const isPavingElementTest = isPavingElementAccreditedTest(activeTest.testType) || isPavingElementSampleType(sample?.sampleType ?? "");
   const pavingKind = pavingElementKind(sample?.sampleType, activeTest.testType);
@@ -2232,6 +2295,183 @@ function TestDetailView({ test }: { test: LabTest }) {
               scl?.elements?.length
                 ? `${scl.elements.length} element të ruajtur — gjenerimi do të nxjerrë ${scl.elements.length} raporte.`
                 : "Shtoni dhe ruani elementet për të gjeneruar raportet."
+            }
+            canEdit={canEditWorksheet}
+            canGenerateReport={canGenerateReport}
+            canReview={canReviewTest}
+            reviewPending={isAwaitingTechnicalReview}
+            approveTest={approveTechnicalResult}
+            rejectTest={rejectTechnicalResult}
+            technicianName={store.users.find((user) => user.id === activeTest.assignedTechnician)?.fullName}
+          />
+        </div>
+      </>
+    );
+  }
+
+  if (isStaticPlateTest) {
+    const sp = staticPlate;
+    return (
+      <>
+        <PageHeader
+          title={activeTest.testCode}
+          description={`${client?.clientName ?? ""} / ${project?.projectName ?? ""} / ${sample?.sampleCode ?? ""} / Pjastra statike`}
+          action={<StageCell lifecycle={testLifecycle(activeTest, store.reports)} />}
+        />
+        <div className="grid gap-5 xl:grid-cols-[1fr_360px]">
+          <form onSubmit={submitStaticPlate} className="surface-card"><fieldset disabled={!canEditWorksheet} className="m-0 min-w-0 border-0 p-0 disabled:opacity-70">
+            <div className="border-b border-line bg-lab-porcelain px-5 py-4">
+              <div className="text-xs font-semibold uppercase tracking-[0.18em] text-lab-burgundy">Fletë pune</div>
+              <h2 className="mt-1 text-lg font-semibold text-ink">Moduli i deformimit — Pjastra statike / <span className="italic font-normal">Static plate</span></h2>
+              <p className="mt-1 text-sm text-muted">
+                SL-RA-GJ-7.8/1.6, CNR B.U. 146 (pjastra Ø300 mm). Çdo pikë testimi merr një raport më vete me 3 lexime
+                për hap ngarkimi. Forca, ulja mesatare dhe moduli Me llogariten automatikisht; intervali i Me varet nga lloji i shtresës.
+              </p>
+            </div>
+
+            <div className="grid gap-4 border-b border-line p-5 md:grid-cols-3">
+              <Field label="Numri i regjistrit"><input className="input bg-lab-porcelain" value={sample?.sampleCode ?? ""} readOnly /></Field>
+              <Field label="Standardi i aplikuar"><input name="standard" defaultValue={sp?.standard ?? activeTest.standard ?? "CNR B.U. 146"} className="input" /></Field>
+              <Field label="Vendi i testimit"><input name="testingLocation" defaultValue={sp?.testingLocation ?? "Në terren / In Field"} className="input" /></Field>
+              <Field label="Data e marrjes së porosisë"><input name="orderDate" type="date" defaultValue={sp?.orderDate ?? ""} className="input" /></Field>
+              <Field label="Data e testimit — fillimi"><input name="testStartDate" type="date" defaultValue={sp?.testStartDate ?? activeTest.requiredTestDate} className="input" /></Field>
+              <Field label="Data e testimit — mbarimi"><input name="testEndDate" type="date" defaultValue={sp?.testEndDate ?? activeTest.requiredTestDate} className="input" /></Field>
+              <Field label="Shtresa (e përgjithshme)"><input name="layer" defaultValue={sp?.layer ?? ""} className="input" placeholder="p.sh. Nënbazament" /></Field>
+              <Field label="Pajisja / Instrument"><input name="instrumentModel" defaultValue={sp?.instrumentModel ?? ""} className="input" /></Field>
+              <Field label="Seria / Serial"><input name="instrumentSerial" defaultValue={sp?.instrumentSerial ?? ""} className="input" /></Field>
+              <Field label="Tekniku"><EmployeeSelect name="technicianName" employees={activeEmployees} required value={sp?.technicianName ?? ""} /></Field>
+              <Field label="Kontrolluar nga"><EmployeeSelect name="checkedBy" employees={activeEmployees} value={sp?.checkedBy ?? ""} /></Field>
+              <Field label="Temperatura"><input name="temperature" defaultValue={sp?.temperature ?? ""} className="input" /></Field>
+              <Field label="Lagështia"><input name="humidity" defaultValue={sp?.humidity ?? ""} className="input" /></Field>
+            </div>
+
+            <div className="border-b border-line p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-semibold uppercase tracking-wide text-ink">Pikat e testimit / <span className="italic font-normal normal-case">Test points</span></h3>
+                  <p className="mt-1 text-xs text-muted">
+                    Çdo pikë merr një raport më vete (SL-RA-GJ-7.8/1.6). Kur gjenerohen, do të dalin {staticPlatePointCount} raporte.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    className="btn-secondary px-3"
+                    onClick={() => setStaticPlatePointCount((count) => Math.max(1, count - 1))}
+                    disabled={!canEditWorksheet || staticPlatePointCount <= 1}
+                  >
+                    Hiq të fundit
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary px-3"
+                    onClick={() => setStaticPlatePointCount((count) => count + 1)}
+                    disabled={!canEditWorksheet}
+                  >
+                    Shto pikë
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-4 space-y-5">
+                {Array.from({ length: staticPlatePointCount }, (_, index) => {
+                  const point = sp?.points?.[index];
+                  return (
+                    <div key={index} className="rounded-lg border border-line p-4">
+                      <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-lab-burgundy">
+                        Pika {index + 1} / Point {index + 1}
+                      </div>
+                      <div className="grid gap-3 md:grid-cols-3">
+                        <Field label="Emërtimi i pikës / Point"><input name={`sp-${index}-label`} defaultValue={point?.pointLabel ?? ""} className="input" placeholder={`p.sh. Pika ${index + 1}`} /></Field>
+                        <Field label="Shtresa / Layer"><input name={`sp-${index}-layer`} defaultValue={point?.layer ?? ""} className="input" placeholder="p.sh. Nënbazament" /></Field>
+                        <Field label="Lloji i shtresës (intervali i Me)">
+                          <select name={`sp-${index}-layerType`} defaultValue={point?.layerType ?? "subbase"} className="input">
+                            {STATIC_PLATE_LAYER_OPTIONS.map((option) => (
+                              <option key={option.value} value={option.value}>{option.label}</option>
+                            ))}
+                          </select>
+                        </Field>
+                      </div>
+
+                      <div className="mt-3 overflow-x-auto">
+                        <table className="w-full border-collapse text-xs">
+                          <thead>
+                            <tr className="text-muted">
+                              <th className="border-b border-line px-2 py-1 text-left font-medium">Presioni σ [MN/m²]</th>
+                              <th className="border-b border-line px-2 py-1 text-center font-medium">Lexim 1</th>
+                              <th className="border-b border-line px-2 py-1 text-center font-medium">Lexim 2</th>
+                              <th className="border-b border-line px-2 py-1 text-center font-medium">Lexim 3</th>
+                              <th className="border-b border-line px-2 py-1 text-center font-medium">Forca F [kN]</th>
+                              <th className="border-b border-line px-2 py-1 text-center font-medium">Ulja mes. [mm]</th>
+                              <th className="border-b border-line px-2 py-1 text-center font-medium">Sc progr. [mm]</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {STATIC_PLATE_PRESSURES.map((pressure, rowIndex) => {
+                              const row = point?.rows?.[rowIndex];
+                              return (
+                                <tr key={rowIndex}>
+                                  <td className="border-b border-line px-1 py-1">
+                                    <input
+                                      name={`sp-${index}-p-${rowIndex}`}
+                                      type="number"
+                                      step="0.01"
+                                      min="0"
+                                      defaultValue={row?.pressureMpa ?? pressure}
+                                      className="input h-8 px-1 text-center"
+                                      aria-label={`Pika ${index + 1} presioni ${rowIndex + 1}`}
+                                    />
+                                  </td>
+                                  <td className="border-b border-line px-1 py-1">
+                                    <input name={`sp-${index}-r1-${rowIndex}`} type="number" step="0.01" defaultValue={row?.reading1 ?? ""} className="input h-8 px-1 text-center" aria-label={`Pika ${index + 1} lexim 1 hapi ${rowIndex + 1}`} />
+                                  </td>
+                                  <td className="border-b border-line px-1 py-1">
+                                    <input name={`sp-${index}-r2-${rowIndex}`} type="number" step="0.01" defaultValue={row?.reading2 ?? ""} className="input h-8 px-1 text-center" aria-label={`Pika ${index + 1} lexim 2 hapi ${rowIndex + 1}`} />
+                                  </td>
+                                  <td className="border-b border-line px-1 py-1">
+                                    <input name={`sp-${index}-r3-${rowIndex}`} type="number" step="0.01" defaultValue={row?.reading3 ?? ""} className="input h-8 px-1 text-center" aria-label={`Pika ${index + 1} lexim 3 hapi ${rowIndex + 1}`} />
+                                  </td>
+                                  <td className="border-b border-line px-2 py-1 text-center text-muted">{row?.forceKn ?? "—"}</td>
+                                  <td className="border-b border-line px-2 py-1 text-center text-muted">{row?.averageSettlement ?? "—"}</td>
+                                  <td className="border-b border-line px-2 py-1 text-center font-semibold text-ink">{row?.progressiveSettlement ?? "—"}</td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      <div className="mt-3 grid gap-3 md:grid-cols-4">
+                        <Field label="Pasiguria U [MPa]"><input name={`sp-${index}-u`} type="number" step="0.01" min="0" defaultValue={point?.uncertaintyMpa ?? 1.5} className="input" /></Field>
+                        <InfoInline label="S (poshtë)" value={point?.settlementLow !== undefined ? `${point.settlementLow} mm` : "—"} />
+                        <InfoInline label="S (lart)" value={point?.settlementHigh !== undefined ? `${point.settlementHigh} mm` : "—"} />
+                        <InfoInline label="Me" value={point?.modulusMpa !== undefined ? `${point.modulusMpa} MPa` : "—"} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="p-5">
+              <Field label="Shënime"><input name="notes" defaultValue={sp?.notes ?? ""} className="input" /></Field>
+            </div>
+
+            <div className="flex justify-end border-t border-line p-5">
+              <button type="submit" className="btn-primary">Ruaj rezultatet</button>
+            </div>
+          </fieldset></form>
+          <TestActionsSidebar
+            sampleId={sample?.id}
+            ready={Boolean(sp?.points?.length)}
+            activeTest={activeTest}
+            reportId={report?.id}
+            complete={complete}
+            generateReport={generateReport}
+            message={
+              sp?.points?.length
+                ? `${sp.points.length} pikë të ruajtura — gjenerimi do të nxjerrë ${sp.points.length} raporte.`
+                : "Shtoni dhe ruani pikat për të gjeneruar raportet."
             }
             canEdit={canEditWorksheet}
             canGenerateReport={canGenerateReport}

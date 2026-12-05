@@ -75,6 +75,7 @@ import {
   deriveWaterSulfateRun,
   averageWaterRuns,
   deriveSclerometerResults,
+  deriveStaticPlateResults,
   calculateJobMixDosageMasses,
   calculateJobMixFractionMasses,
   calculateJobMixVma
@@ -118,7 +119,7 @@ import { mergeProceduresWithSeed, proceduresForPersistence } from "./procedures"
 import { procedureSeed } from "./procedure-seed";
 import { createSupabaseBrowserClient } from "./supabase/client";
 import { pushAuditEntries, pushNotifications } from "./activity-log";
-import type { AdmixtureTest, AdmixtureDensityRun, AdmixtureDryMassRun, AdmixtureWaterMixRun, AggregateAcvTest, AggregateBulkDensityTest, AggregateChemicalTest, AggregateDensityAbsorptionTest, AggregateElongationIndexTest, AggregateFillerDensityTest, AggregateFlakinessIndexTest, AggregateFreezeThawTest, AggregateGradationTest, AggregateLosAngelesTest, AggregateSandEquivalentTest, AggregateShapeIndexTest, AggregateSoundnessTest, AsphaltGradationLimit, AsphaltGradationTarget, AsphaltJobMixTest, AsphaltMixtureKind, AsphaltReportKind, AsphaltTest, CementBlaineTest, CementConsistencyTest, CementStrengthTest, Client, ClientAnalysisRecord, ConcreteCompressiveTest, ConcreteCoreTest, ConcreteDensityTest, ConcreteFlexuralTest, ConcreteIndirectTensileTest, ConcreteWaterPenetrationTest, LabState, LabTest, LabUser, MasonryUnitTest, MortarTest, PavingElementKind, PavingElementTest, WaterAnalysisTest, SclerometerTest, MortarTestKind, Notification, OfferRecord, OfferStatus, Project, Report, RequestedTest, Role, Sample, SampleStatus, SteelTensileTest, ThermalInsulationTest } from "./types";
+import type { AdmixtureTest, AdmixtureDensityRun, AdmixtureDryMassRun, AdmixtureWaterMixRun, AggregateAcvTest, AggregateBulkDensityTest, AggregateChemicalTest, AggregateDensityAbsorptionTest, AggregateElongationIndexTest, AggregateFillerDensityTest, AggregateFlakinessIndexTest, AggregateFreezeThawTest, AggregateGradationTest, AggregateLosAngelesTest, AggregateSandEquivalentTest, AggregateShapeIndexTest, AggregateSoundnessTest, AsphaltGradationLimit, AsphaltGradationTarget, AsphaltJobMixTest, AsphaltMixtureKind, AsphaltReportKind, AsphaltTest, CementBlaineTest, CementConsistencyTest, CementStrengthTest, Client, ClientAnalysisRecord, ConcreteCompressiveTest, ConcreteCoreTest, ConcreteDensityTest, ConcreteFlexuralTest, ConcreteIndirectTensileTest, ConcreteWaterPenetrationTest, LabState, LabTest, LabUser, MasonryUnitTest, MortarTest, PavingElementKind, PavingElementTest, WaterAnalysisTest, SclerometerTest, StaticPlateTest, StaticPlateLayerType, MortarTestKind, Notification, OfferRecord, OfferStatus, Project, Report, RequestedTest, Role, Sample, SampleStatus, SteelTensileTest, ThermalInsulationTest } from "./types";
 
 export interface NewSampleInput {
   clientId: string;
@@ -541,6 +542,37 @@ interface SclerometerInput {
   checkedBy?: string;
   notes?: string;
   elements: SclerometerElementInput[];
+}
+
+interface StaticPlatePointInput {
+  pointLabel?: string;
+  layer?: string;
+  layerType?: StaticPlateLayerType;
+  rows: Array<{
+    pressureMpa?: number;
+    reading1?: number;
+    reading2?: number;
+    reading3?: number;
+  }>;
+  uncertaintyMpa?: number;
+}
+
+interface StaticPlateInput {
+  plateDiameterM?: number;
+  standard?: string;
+  orderDate?: string;
+  testStartDate?: string;
+  testEndDate?: string;
+  testingLocation?: string;
+  temperature?: string;
+  humidity?: string;
+  layer?: string;
+  instrumentModel?: string;
+  instrumentSerial?: string;
+  technicianName: string;
+  checkedBy?: string;
+  notes?: string;
+  points: StaticPlatePointInput[];
 }
 
 interface WaterAnalysisInput {
@@ -1217,6 +1249,7 @@ interface LabStoreValue extends LabState {
   savePavingElementTest: (testId: string, input: PavingElementInput) => void;
   saveWaterAnalysisTest: (testId: string, input: WaterAnalysisInput) => void;
   saveSclerometerTest: (testId: string, input: SclerometerInput) => void;
+  saveStaticPlateTest: (testId: string, input: StaticPlateInput) => void;
   saveMortarTest: (testId: string, input: MortarInput) => void;
   saveSteelTest: (testId: string, input: SteelInput) => void;
   saveAggregateTest: (testId: string, input: AggregateInput) => void;
@@ -1681,6 +1714,7 @@ function mergeWithInitialState(saved: Partial<LabState>): LabState {
     pavingElementTests: saved.pavingElementTests ?? initialState.pavingElementTests,
     waterAnalysisTests: saved.waterAnalysisTests ?? initialState.waterAnalysisTests,
     sclerometerTests: saved.sclerometerTests ?? initialState.sclerometerTests,
+    staticPlateTests: saved.staticPlateTests ?? initialState.staticPlateTests,
     concreteTests: saved.concreteTests ?? initialState.concreteTests,
     concreteWaterPenetrationTests: saved.concreteWaterPenetrationTests ?? initialState.concreteWaterPenetrationTests,
     concreteFlexuralTests: saved.concreteFlexuralTests ?? initialState.concreteFlexuralTests,
@@ -2958,6 +2992,7 @@ export function LabStoreProvider({ children }: { children: React.ReactNode }) {
             pavingElementTests: previous.pavingElementTests.filter((row) => !linkedTestIds.has(row.testId)),
             waterAnalysisTests: previous.waterAnalysisTests.filter((row) => !linkedTestIds.has(row.testId)),
             sclerometerTests: previous.sclerometerTests.filter((row) => !linkedTestIds.has(row.testId)),
+            staticPlateTests: previous.staticPlateTests.filter((row) => !linkedTestIds.has(row.testId)),
             aggregateLosAngelesTests: previous.aggregateLosAngelesTests.filter((row) => !linkedTestIds.has(row.testId)),
             aggregateFreezeThawTests: previous.aggregateFreezeThawTests.filter((row) => !linkedTestIds.has(row.testId)),
             aggregateAcvTests: previous.aggregateAcvTests.filter((row) => !linkedTestIds.has(row.testId)),
@@ -4128,6 +4163,48 @@ export function LabStoreProvider({ children }: { children: React.ReactNode }) {
             auditLog: [...previous.auditLog]
           };
           addAudit(draft, "test_data_saved", "test", testId, "Sclerometer (SL-RA-PJ-7.8/1.3) data saved.");
+          return draft;
+        });
+      },
+      saveStaticPlateTest(testId, input) {
+        setState((previous) => {
+          if (!canCurrentUserEditTest(previous, testId)) return previous;
+          const existingRow = previous.staticPlateTests.find((row) => row.testId === testId);
+          const { points, ...shared } = input;
+          const plateDiameterM = shared.plateDiameterM ?? 0.3;
+          const staticPlateTest: StaticPlateTest = {
+            id: existingRow?.id ?? crypto.randomUUID(),
+            testId,
+            ...shared,
+            plateDiameterM,
+            // Each point is its own certificate, so its loading curve and modulus
+            // are derived on their own and never mix with another point's.
+            points: points.map((point) => {
+              const { rows, settlementLow, settlementHigh, modulusMpa } = deriveStaticPlateResults(
+                { rows: point.rows, layerType: point.layerType },
+                plateDiameterM
+              );
+              return {
+                ...point,
+                layer: point.layer ?? shared.layer,
+                rows,
+                settlementLow,
+                settlementHigh,
+                modulusMpa,
+                uncertaintyMpa: point.uncertaintyMpa
+              };
+            }),
+            createdAt: existingRow?.createdAt ?? new Date().toISOString()
+          };
+          const draft: LabState = {
+            ...previous,
+            staticPlateTests: existingRow
+              ? previous.staticPlateTests.map((row) => (row.testId === testId ? staticPlateTest : row))
+              : [staticPlateTest, ...previous.staticPlateTests],
+            tests: previous.tests.map((test) => (test.id === testId ? { ...test, status: "In Progress" } : test)),
+            auditLog: [...previous.auditLog]
+          };
+          addAudit(draft, "test_data_saved", "test", testId, "Static plate (SL-RA-GJ-7.8/1.6) data saved.");
           return draft;
         });
       },
@@ -5305,6 +5382,7 @@ export function LabStoreProvider({ children }: { children: React.ReactNode }) {
           const admixture = previous.admixtureTests.find((row) => row.testId === testId);
           const waterAnalysis = previous.waterAnalysisTests.find((row) => row.testId === testId);
           const sclerometer = previous.sclerometerTests.find((row) => row.testId === testId);
+          const staticPlate = previous.staticPlateTests.find((row) => row.testId === testId);
           const aggregateLosAngeles = previous.aggregateLosAngelesTests.find((row) => row.testId === testId);
           const aggregateFreezeThaw = previous.aggregateFreezeThawTests.find((row) => row.testId === testId);
           const aggregateAcv = previous.aggregateAcvTests.find((row) => row.testId === testId);
@@ -5332,12 +5410,20 @@ export function LabStoreProvider({ children }: { children: React.ReactNode }) {
           const sclerometerGroups = sclerometer?.elements?.length
             ? sclerometer.elements.map((element, index) => [element.element?.trim() || `Elementi ${index + 1}`])
             : undefined;
+          // A static plate sample issues one certificate per tested point, the
+          // same way: each point becomes its own report group carrying its label,
+          // and the preview reads the point back by the report's sequence number.
+          const staticPlateGroups = staticPlate?.points?.length
+            ? staticPlate.points.map((point, index) => [point.pointLabel?.trim() || `Pika ${index + 1}`])
+            : undefined;
           const reportGroups = steel?.specimens.length
             ? groupSteelSpecimensByDiameter(steel)
             : coreReportGroups?.length
               ? coreReportGroups
             : sclerometerGroups?.length
               ? sclerometerGroups
+            : staticPlateGroups?.length
+              ? staticPlateGroups
             : concreteWater || concreteFlexural || concreteDensity || concreteIndirectTensile || concreteCore || asphalt || thermalInsulation || cementConsistency || cementStrength || cementBlaine || mortar || aggregate || aggregateChemical || aggregateLosAngeles || aggregateFreezeThaw || aggregateAcv || aggregateDensity || aggregateFillerDensity || aggregateShapeIndex || aggregateFlakiness || aggregateElongation || aggregateBulkDensity || aggregateSandEquivalent || aggregateSoundness || admixture
               ? [[previous.samples.find((sample) => sample.id === test.sampleId)?.sampleCode ?? test.testCode]]
               : concrete?.specimens?.length

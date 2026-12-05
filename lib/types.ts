@@ -1583,6 +1583,7 @@ export interface LabState {
   pavingElementTests: PavingElementTest[];
   waterAnalysisTests: WaterAnalysisTest[];
   sclerometerTests: SclerometerTest[];
+  staticPlateTests: StaticPlateTest[];
   mortarTests: MortarTest[];
   steelTests: SteelTensileTest[];
   aggregateTests: AggregateGradationTest[];
@@ -2137,6 +2138,112 @@ export interface SclerometerTest {
 
   /** One entry per tested element — one report each, in report order. */
   elements: SclerometerElement[];
+
+  createdAt: string;
+}
+
+/**
+ * Which filling layer the plate was seated on. The modulus is read over a fixed
+ * 0.10 MN/m² pressure step whose position moves up the loading curve with the
+ * layer, exactly as the laboratory's own CNR 146 template tabulates it:
+ *
+ *   - natural ground      Me from the 0.05 → 0.15 step,
+ *   - subgrade / sub-base Me from the 0.15 → 0.25 step,
+ *   - base                Me from the 0.25 → 0.35 step.
+ */
+export type StaticPlateLayerType = "natural" | "subbase" | "base";
+
+/**
+ * One loading step of a static plate test: the pressure applied and the three
+ * dial-gauge readings taken under it. The settlement at a step is how far each
+ * gauge moved since the step before, so the first step is the reference and
+ * reads zero; everything else on the row is derived from the raw readings.
+ */
+export interface StaticPlatePressureRow {
+  /** σ₀ — applied pressure, MN/m² (= MPa). Operator-entered. */
+  pressureMpa?: number;
+  /** The three comparators' raw readings under this pressure. */
+  reading1?: number;
+  reading2?: number;
+  reading3?: number;
+
+  // Derived.
+  /** F = 1000·σ·πD²/4, kN. */
+  forceKn?: number;
+  /** Settlement of each gauge since the previous step (previous − current). */
+  settlement1?: number;
+  settlement2?: number;
+  settlement3?: number;
+  /** Mean of the three gauge settlements for this step, mm. */
+  averageSettlement?: number;
+  /** Running sum of the mean settlements up to and including this step, mm. */
+  progressiveSettlement?: number;
+}
+
+/**
+ * One static plate load test — one certificate. A sample holds as many of these
+ * as were performed on site (one per point), and each yields its own report, the
+ * same way a sclerometer visit yields one report per element.
+ */
+export interface StaticPlatePoint {
+  /** The point / position this plate test was run at. */
+  pointLabel?: string;
+  /** SHTRESA — the layer tested, as named on site. */
+  layer?: string;
+  /** Which pressure step the modulus is read over. */
+  layerType?: StaticPlateLayerType;
+
+  /** One row per loading step, in loading order. */
+  rows: StaticPlatePressureRow[];
+
+  // Derived result.
+  /** Progressive settlement at the low pressure of the modulus step, mm. */
+  settlementLow?: number;
+  /** Progressive settlement at the high pressure of the modulus step, mm. */
+  settlementHigh?: number;
+  /** Me = D / [10·(S_high − S_low)], with D in mm — the deformation modulus, MPa. */
+  modulusMpa?: number;
+  /** U — measurement uncertainty on the modulus, MPa. */
+  uncertaintyMpa?: number;
+}
+
+/**
+ * Static plate load test — the SL-RA-GJ-7.8/1.6 report(s), CNR B.U. 146.
+ *
+ * Replicates the laboratory's own "Load plate" template: a loading curve of
+ * pressure steps, three comparators per step, and the deformation modulus Me
+ * read over a 0.10 MN/m² step fixed by the layer. One `point` yields one
+ * certificate, so a sample tested at five points produces five reports.
+ *
+ * The fields below the points are shared by the whole visit — the plate, the
+ * standard, the testing window, who tested and who checked, and the conditions
+ * on the day — and print the same on every certificate the sample issues.
+ */
+export interface StaticPlateTest {
+  id: string;
+  testId: string;
+
+  /** Plate diameter, m. The template's plate is 0.300 m. */
+  plateDiameterM?: number;
+  standard?: string;
+
+  orderDate?: string;
+  testStartDate?: string;
+  testEndDate?: string;
+  testingLocation?: string;
+  temperature?: string;
+  humidity?: string;
+  /** Default SHTRESA for the sample, carried onto a point that names none. */
+  layer?: string;
+  instrumentModel?: string;
+  instrumentSerial?: string;
+
+  technicianName: string;
+  checkedBy?: string;
+  notes?: string;
+
+  /** One entry per plate test — one report each, in report order. */
+  points: StaticPlatePoint[];
 
   createdAt: string;
 }

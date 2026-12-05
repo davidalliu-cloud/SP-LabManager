@@ -477,6 +477,18 @@ export function isSclerometerAccreditedTest(testIdOrType?: string) {
   );
 }
 
+/**
+ * AT-056 — static plate load test (moduli i deformimit, Piastra statike), CNR
+ * B.U. 146. Field work; registered in the Field Register.
+ */
+export function isStaticPlateAccreditedTest(testIdOrType?: string) {
+  return Boolean(
+    testIdOrType === 'AT-056' ||
+      testIdOrType ===
+        'Përcaktimi i modulit të deformimit të një shtrese mbushje toke (Piastra statike)'
+  );
+}
+
 export function isWaterSampleType(sampleType: string) {
   return normalizeSampleType(sampleType) === "Ujë për Beton / Water for Concrete";
 }

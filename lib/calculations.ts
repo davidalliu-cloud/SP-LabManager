@@ -1,3 +1,5 @@
+import type { StaticPlateLayerType } from "./types";
+
 export function calculateArea(lengthMm: number, widthMm: number) {
   return round(lengthMm * widthMm, 2);
 }
@@ -992,6 +994,87 @@ export function deriveSclerometerResults(input: {
   const strengthMin = finiteReading(rck) && finiteReading(delta) ? round(rck - delta, 2) : undefined;
 
   return { reboundCount, averageRebound, strengthMax, strengthMin };
+}
+
+/**
+ * Static plate load test (CNR B.U. 146), one point.
+ *
+ * Every figure the template prints is derived here from the raw gauge readings,
+ * so the report ties out against the laboratory's "Load plate" sheet:
+ *
+ *   - Force      F  = 1000·σ·πD²/4 (kN), with σ in MN/m² and D in m.
+ *   - Settlement each gauge moves (previous reading − current), per step; the
+ *     first step is the reference and reads zero.
+ *   - Average   the mean of the three gauge settlements at that step.
+ *   - Progressive the running sum of those means — the settlement curve.
+ *   - Modulus   Me = D / [10·(S_high − S_low)], D in mm, read over the fixed
+ *     0.10 MN/m² step the layer selects (0.05→0.15 natural, 0.15→0.25 sub-base,
+ *     0.25→0.35 base). The 10 is 1/0.10, so it is the same for every layer.
+ */
+const STATIC_PLATE_MODULUS_STEP: Record<StaticPlateLayerType, { low: number; high: number }> = {
+  natural: { low: 0.05, high: 0.15 },
+  subbase: { low: 0.15, high: 0.25 },
+  base: { low: 0.25, high: 0.35 }
+};
+
+export function deriveStaticPlateResults(
+  input: {
+    rows: Array<{ pressureMpa?: number; reading1?: number; reading2?: number; reading3?: number }>;
+    layerType?: StaticPlateLayerType;
+  },
+  plateDiameterM = 0.3
+) {
+  const area = (Math.PI * plateDiameterM * plateDiameterM) / 4;
+
+  let progressive = 0;
+  const rows = input.rows.map((row, index) => {
+    const forceKn = finiteNumber(row.pressureMpa) ? round(1000 * row.pressureMpa * area, 2) : undefined;
+
+    // The first step is the datum: its settlement is zero by definition, and
+    // every later step is measured as how far each gauge has moved since the one
+    // before it (the gauge winds down as the plate sinks, so previous − current).
+    const prev = input.rows[index - 1];
+    const step = (current?: number, before?: number) =>
+      index === 0 ? 0 : finiteNumber(current) && finiteNumber(before) ? round(before - current, 2) : undefined;
+    const settlement1 = step(row.reading1, prev?.reading1);
+    const settlement2 = step(row.reading2, prev?.reading2);
+    const settlement3 = step(row.reading3, prev?.reading3);
+
+    const settlements = [settlement1, settlement2, settlement3].filter(finiteNumber);
+    const averageSettlement = settlements.length
+      ? round(settlements.reduce((sum, value) => sum + value, 0) / settlements.length, 2)
+      : undefined;
+
+    if (finiteNumber(averageSettlement)) progressive = round(progressive + averageSettlement, 2);
+    const progressiveSettlement = finiteNumber(averageSettlement) ? progressive : undefined;
+
+    return {
+      ...row,
+      forceKn,
+      settlement1,
+      settlement2,
+      settlement3,
+      averageSettlement,
+      progressiveSettlement
+    };
+  });
+
+  // The modulus is read between two pressures fixed by the layer. The settlement
+  // at each is the progressive settlement on the row carrying that pressure.
+  const { low, high } = STATIC_PLATE_MODULUS_STEP[input.layerType ?? "subbase"];
+  const settlementAt = (pressure: number) =>
+    rows.find((row) => finiteNumber(row.pressureMpa) && Math.abs(row.pressureMpa - pressure) < 1e-9)
+      ?.progressiveSettlement;
+  const settlementLow = settlementAt(low);
+  const settlementHigh = settlementAt(high);
+
+  const diameterMm = plateDiameterM * 1000;
+  const modulusMpa =
+    finiteNumber(settlementLow) && finiteNumber(settlementHigh) && settlementHigh - settlementLow > 0
+      ? round(diameterMm / (10 * (settlementHigh - settlementLow)), 2)
+      : undefined;
+
+  return { rows, settlementLow, settlementHigh, modulusMpa };
 }
 
 /**

@@ -11,6 +11,7 @@ import type { LabState, LabTest } from "./types";
  */
 export const TEST_DETAIL_KEYS = [
   "sclerometerTests",
+  "staticPlateTests",
   "waterAnalysisTests",
   "masonryUnitTests",
   "pavingElementTests",
@@ -83,6 +84,31 @@ export function getTestResultSummary(store: TestDetailTables, test: LabTest): Te
       technicianName: sclerometer.technicianName,
       checkedBy: sclerometer.checkedBy,
       result: elements.length ? parts.join("; ") : "Sklerometër: pa elemente të regjistruar"
+    };
+  }
+
+  const staticPlate = store.staticPlateTests.find((item) => item.testId === test.id);
+  if (staticPlate) {
+    const points = staticPlate.points ?? [];
+    // One line for the sample: how many points, and the spread of the
+    // deformation moduli across them. Each point still has its own certificate.
+    const moduli = points
+      .map((point) => point.modulusMpa)
+      .filter((value): value is number => typeof value === "number");
+    const parts: string[] = [`${points.length} pikë`];
+    if (moduli.length) {
+      const min = Math.min(...moduli);
+      const max = Math.max(...moduli);
+      parts.push(
+        min === max ? `Me: ${formatNumber(min)} MPa` : `Me: ${formatNumber(min)}–${formatNumber(max)} MPa`
+      );
+    }
+    return {
+      testStartDate: staticPlate.testStartDate,
+      testEndDate: staticPlate.testEndDate,
+      technicianName: staticPlate.technicianName,
+      checkedBy: staticPlate.checkedBy,
+      result: points.length ? parts.join("; ") : "Pjastra statike: pa pika të regjistruara"
     };
   }
 

@@ -70,6 +70,7 @@ export const initialState: LabState = {
   pavingElementTests: [],
   waterAnalysisTests: [],
   sclerometerTests: [],
+  staticPlateTests: [],
   mortarTests: [],
   steelTests: [],
   aggregateTests: [],
