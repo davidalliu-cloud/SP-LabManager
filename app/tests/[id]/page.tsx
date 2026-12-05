@@ -52,10 +52,12 @@ function pavingStrengthDisagrees(entered?: number, crossCheck?: number) {
 const SCLEROMETER_READING_SLOTS = Array.from({ length: 16 }, (_, index) => index + 1);
 const SCLEROMETER_ANGLES = ["0°", "+90°", "-90°", "+45°", "-45°"];
 const MASONRY_UNIT_CATEGORIES: MasonryUnitCategory[] = ["Tullë Qeramike", "Tullë Silikate", "Tullë Betoni", "Bllok Betoni"];
-// The loading curve the plate test records, step by step. These pressures carry
-// the three layer-type modulus intervals — natural 0.05→0.15, subbase 0.15→0.25,
-// base 0.25→0.35 — so every reported Me is read between two rows that exist.
-const STATIC_PLATE_PRESSURES = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35];
+// The loading curve the plate test records, step by step — the lab's own CNR
+// B.U. 146 sequence: a 0.02 MN/m² seating load, then 0.05 up to 0.25 and a final
+// 0.35 (no 0.30). These steps carry the three layer-type modulus intervals —
+// natural 0.05→0.15, subbase 0.15→0.25, base 0.25→0.35 — so every reported Me is
+// read between two rows that exist.
+const STATIC_PLATE_PRESSURES = [0.02, 0.05, 0.1, 0.15, 0.2, 0.25, 0.35];
 const STATIC_PLATE_LAYER_OPTIONS: Array<{ value: StaticPlateLayerType; label: string }> = [
   { value: "natural", label: "Shtresë natyrore (0.05 → 0.15 MN/m²)" },
   { value: "subbase", label: "Nënbazament (0.15 → 0.25 MN/m²)" },
