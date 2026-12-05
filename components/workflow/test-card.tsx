@@ -4,6 +4,7 @@ import { formatEuropeanDate } from "@/lib/date-format";
 import { isApproaching, isOverdue } from "@/lib/status";
 import { useLabStore } from "@/lib/lab-store";
 import { testLifecycle } from "@/lib/sample-stage";
+import { specimenUnitLabel } from "@/lib/accredited-tests";
 import type { Client, LabTest, Project, Sample, LabUser } from "@/lib/types";
 import { StageCell } from "@/components/ui/stage-cell";
 
@@ -26,7 +27,7 @@ export function TestCard({
   const store = useLabStore();
   const overdue = isOverdue(test.requiredTestDate, test.status);
   const soon = isApproaching(test.requiredTestDate);
-  const unitLabel = sample?.sampleType.includes("Rebar") || sample?.sampleType.includes("Shufër Çeliku") ? "mostra" : t("test.cubes");
+  const unitLabel = sample ? specimenUnitLabel(sample.sampleType) : t("test.cubes");
   const batchLabel = test.scheduledAgeDays ? `${test.cubeCount} ${unitLabel} / ${test.scheduledAgeDays}d` : `${test.cubeCount} ${unitLabel}`;
   return (
     <Link

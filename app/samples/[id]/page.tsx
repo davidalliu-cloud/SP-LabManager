@@ -9,7 +9,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { SummaryCard } from "@/components/ui/summary-card";
 import { formatEuropeanDate } from "@/lib/date-format";
 import { useLabStore } from "@/lib/lab-store";
-import { accreditedSampleTypes, getAccreditedTestById, getAccreditedTestsForSampleType } from "@/lib/accredited-tests";
+import { accreditedSampleTypes, getAccreditedTestById, getAccreditedTestsForSampleType, specimenUnitLabel } from "@/lib/accredited-tests";
 import { canAssignSampleClient, canEditSampleAfterRegistration, canReviewTests, canRewriteSample, canViewClientIdentity, isSampleLocked } from "@/lib/permissions";
 import { deriveSampleStage, reportLifecycle, testLifecycle } from "@/lib/sample-stage";
 import { StageCell } from "@/components/ui/stage-cell";
@@ -80,6 +80,10 @@ export default function SampleDetailPage() {
     .filter((test) => finishedStatuses.includes(test.status))
     .reduce((sum, test) => sum + test.cubeCount, 0);
   const remainingCubes = Math.max(0, sample.quantity - completedCubes);
+  // The quantity's unit noun follows the sample type: "kube" for concrete,
+  // "pika" for a static plate, "elemente" for a sclerometer survey, and so on.
+  const unit = specimenUnitLabel(sample.sampleType);
+  const unitTitle = unit.charAt(0).toUpperCase() + unit.slice(1);
   const nextTest = tests.find((test) => ["Pending", "Scheduled", "In Progress"].includes(test.status));
   const hasMultipleSchedules = (sample.testSchedules?.length ?? 0) > 1;
 
@@ -180,9 +184,9 @@ export default function SampleDetailPage() {
       ) : null}
 
       <section className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard label="Total kube të pranuara" value={sample.quantity} />
-        <SummaryCard label="Kube të testuara" value={completedCubes} tone="green" />
-        <SummaryCard label="Kube të mbetura" value={remainingCubes} tone={remainingCubes ? "amber" : "green"} />
+        <SummaryCard label={`Total ${unit} të pranuara`} value={sample.quantity} />
+        <SummaryCard label={`${unitTitle} të testuara`} value={completedCubes} tone="green" />
+        <SummaryCard label={`${unitTitle} të mbetura`} value={remainingCubes} tone={remainingCubes ? "amber" : "green"} />
         <SummaryCard label="Raporte të krijuara" value={reports.length} tone="purple" />
       </section>
 
@@ -425,7 +429,7 @@ export default function SampleDetailPage() {
                   {tests.length ? tests.map((test) => (
                     <tr key={test.id}>
                       <td className="px-4 py-3 font-semibold text-ink">{test.testCode}</td>
-                      <td className="px-4 py-3">{test.cubeCount} kube</td>
+                      <td className="px-4 py-3">{test.cubeCount} {unit}</td>
                       <td className="px-4 py-3">{test.scheduledAgeDays} ditë</td>
                       <td className="px-4 py-3">{formatEuropeanDate(test.concretingDate)}</td>
                       <td className="px-4 py-3">{formatEuropeanDate(test.requiredTestDate)}</td>

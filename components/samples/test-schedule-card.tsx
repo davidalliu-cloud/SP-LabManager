@@ -5,6 +5,7 @@ import { formatEuropeanDate } from "@/lib/date-format";
 import { useLabStore } from "@/lib/lab-store";
 import { MIN_MATURITY_DAYS, addDaysIso, maturityFromTestDate, reportDueFor, testDateFor } from "@/lib/maturity";
 import { canEditSampleAfterRegistration, isSampleLocked } from "@/lib/permissions";
+import { specimenUnitLabel } from "@/lib/accredited-tests";
 
 /**
  * The ages a sample's cubes are booked for, corrected after registration.
@@ -35,6 +36,9 @@ export function TestScheduleCard({ sampleId }: { sampleId: string }) {
     setDraft(schedules.map(seed));
   }
   if (!sample || !schedules.length) return null;
+
+  const unit = specimenUnitLabel(sample.sampleType);
+  const unitTitle = unit.charAt(0).toUpperCase() + unit.slice(1);
 
   const currentUser = store.users.find((user) => user.id === store.currentUserId);
   const tests = store.tests.filter((row) => row.sampleId === sampleId);
@@ -87,7 +91,7 @@ export function TestScheduleCard({ sampleId }: { sampleId: string }) {
           <thead className="table-head">
             <tr>
               <th className="px-3 py-2">Grupi</th>
-              <th className="px-3 py-2">Kube për testim</th>
+              <th className="px-3 py-2">{unitTitle} për testim</th>
               <th className="px-3 py-2">Mosha</th>
               <th className="px-3 py-2">Data e betonimit</th>
               <th className="px-3 py-2">Data e kërkuar e testimit</th>
@@ -115,7 +119,7 @@ export function TestScheduleCard({ sampleId }: { sampleId: string }) {
                         className="input"
                       />
                     ) : (
-                      `${schedule.cubeCount} kube`
+                      `${schedule.cubeCount} ${unit}`
                     )}
                   </td>
                   <td className="px-3 py-2">

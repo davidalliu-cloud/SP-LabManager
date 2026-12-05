@@ -628,6 +628,28 @@ export function isSteelSampleType(sampleType: string) {
   return normalizeSampleType(sampleType) === "Shufër Çeliku / Rebar";
 }
 
+export function isStaticPlateSampleType(sampleType: string) {
+  return normalizeSampleType(sampleType) === "Piastra Statike / Static Plate";
+}
+
+export function isSclerometerSampleType(sampleType: string) {
+  return normalizeSampleType(sampleType) === "Sklerometër / Rebound Hammer";
+}
+
+/**
+ * The noun for one unit of a sample's quantity, in Albanian. Concrete and most
+ * materials are moulded or collected specimens ("kube"); in-situ methods count
+ * the points or elements tested instead, and steel is a bundle of specimens.
+ * Used wherever the quantity is shown so a static plate sample reads "pika",
+ * not "kube".
+ */
+export function specimenUnitLabel(sampleType: string): string {
+  if (isStaticPlateSampleType(sampleType)) return "pika";
+  if (isSclerometerSampleType(sampleType)) return "elemente";
+  if (isSteelSampleType(sampleType)) return "mostra";
+  return "kube";
+}
+
 export function isAggregateGranulometryAccreditedTest(test?: AccreditedTest) {
   return Boolean(test?.id.startsWith("AT-GRA-") || test?.id === "AT-001");
 }
