@@ -1,6 +1,6 @@
 "use client";
 
-import type { AdmixtureTest, AggregateAcvTest, AggregateBulkDensityTest, AggregateChemicalTest, AggregateDensityAbsorptionTest, AggregateElongationIndexTest, AggregateFillerDensityTest, AggregateFlakinessIndexTest, AggregateFreezeThawTest, AggregateGradationTest, AggregateLosAngelesTest, AggregateSandEquivalentTest, AggregateShapeIndexTest, AggregateSoundnessTest, AsphaltJobMixTest, AsphaltTest, CementBlaineTest, CementConsistencyTest, CementStrengthTest, Client, ConcreteCompressiveTest, ConcreteCoreTest, ConcreteDensityTest, ConcreteFlexuralTest, ConcreteIndirectTensileTest, ConcreteWaterPenetrationTest, LabTest, MasonryUnitTest, MortarTest, PavingElementTest, WaterAnalysisTest, SclerometerTest, StaticPlateTest, Project, Report, Sample, SteelTensileTest, ThermalInsulationTest } from "@/lib/types";
+import type { AdmixtureTest, AggregateAcvTest, AggregateBulkDensityTest, AggregateChemicalTest, AggregateDensityAbsorptionTest, AggregateElongationIndexTest, AggregateFillerDensityTest, AggregateFlakinessIndexTest, AggregateFreezeThawTest, AggregateGradationTest, AggregateLosAngelesTest, AggregateSandEquivalentTest, AggregateShapeIndexTest, AggregateSoundnessTest, AsphaltJobMixTest, AsphaltTest, CementBlaineTest, CementConsistencyTest, CementStrengthTest, Client, ConcreteCompressiveTest, ConcreteCoreTest, ConcreteDensityTest, ConcreteFlexuralTest, ConcreteIndirectTensileTest, ConcreteWaterPenetrationTest, LabTest, MasonryUnitTest, MortarTest, PavingElementTest, WaterAnalysisTest, SclerometerTest, StaticPlateTest, DynamicPlateTest, Project, Report, Sample, SteelTensileTest, ThermalInsulationTest } from "@/lib/types";
 import { CementConsistencyReportPreview, CementStrengthReportPreview, CementBlaineReportPreview } from "./cement-reports";
 import { AdmixtureReportPreview } from "./admixture-reports";
 import { MasonryUnitReportPreview } from "./masonry-reports";
@@ -8,6 +8,7 @@ import { PavingElementReportPreview } from "./paving-element-reports";
 import { WaterAnalysisReportPreview } from "./water-reports";
 import { SclerometerReportPreview } from "./sclerometer-reports";
 import { StaticPlateReportPreview } from "./static-plate-reports";
+import { DynamicPlateReportPreview } from "./dynamic-plate-reports";
 import { MortarReportPreview } from "./mortar-reports";
 import { ConcreteCubeReportPreview } from "./concrete-cube-report";
 import {
@@ -62,6 +63,7 @@ export function ReportPreview({
   waterAnalysis,
   sclerometer,
   staticPlate,
+  dynamicPlate,
   mortar,
   steel,
   aggregate,
@@ -101,6 +103,7 @@ export function ReportPreview({
   waterAnalysis?: WaterAnalysisTest;
   sclerometer?: SclerometerTest;
   staticPlate?: StaticPlateTest;
+  dynamicPlate?: DynamicPlateTest;
   mortar?: MortarTest;
   steel?: SteelTensileTest;
   aggregate?: AggregateGradationTest;
@@ -134,6 +137,9 @@ export function ReportPreview({
   }
   if (staticPlate) {
     return <StaticPlateReportPreview report={report} test={test} sample={sample} client={client} project={project} staticPlate={staticPlate} />;
+  }
+  if (dynamicPlate) {
+    return <DynamicPlateReportPreview report={report} test={test} sample={sample} client={client} project={project} dynamicPlate={dynamicPlate} />;
   }
 
   if (waterAnalysis) {

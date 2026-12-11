@@ -1078,6 +1078,39 @@ export function deriveStaticPlateResults(
 }
 
 /**
+ * Dynamic plate (light weight deflectometer, TP BF-StB Part B 8.3).
+ *
+ * Each measuring drop records the settlement amplitude Sc (mm) and the
+ * settlement velocity v (mm/s) the instrument reports. Derived here:
+ *   - Ratio    Sc/v per drop, expressed in ms (× 1000) as the template prints it.
+ *   - Averages the means of Sc, v and Sc/v across the drops.
+ * The dynamic deformation modulus Evd is read directly off the instrument and
+ * passed through unchanged — it is not recomputed here.
+ */
+export function deriveDynamicPlateResults(input: {
+  drops: Array<{ settlementMm?: number; velocityMmS?: number }>;
+}) {
+  const drops = input.drops.map((drop) => {
+    const ratioMs =
+      finiteNumber(drop.settlementMm) && finiteNumber(drop.velocityMmS) && drop.velocityMmS !== 0
+        ? round((drop.settlementMm / drop.velocityMmS) * 1000, 4)
+        : undefined;
+    return { ...drop, ratioMs };
+  });
+
+  const mean = (values: Array<number | undefined>, digits: number) => {
+    const present = values.filter(finiteNumber);
+    return present.length ? round(present.reduce((sum, value) => sum + value, 0) / present.length, digits) : undefined;
+  };
+
+  const averageSettlement = mean(drops.map((drop) => drop.settlementMm), 4);
+  const averageVelocity = mean(drops.map((drop) => drop.velocityMmS), 2);
+  const averageRatioMs = mean(drops.map((drop) => drop.ratioMs), 4);
+
+  return { drops, averageSettlement, averageVelocity, averageRatioMs };
+}
+
+/**
  * Bordura betoni (BS EN 1340) dhe pllaka betoni (BS EN 1339).
  *
  * Water absorption is the formula the controlled worksheet itself carries:

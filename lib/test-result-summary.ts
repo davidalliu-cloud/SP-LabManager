@@ -12,6 +12,7 @@ import type { LabState, LabTest } from "./types";
 export const TEST_DETAIL_KEYS = [
   "sclerometerTests",
   "staticPlateTests",
+  "dynamicPlateTests",
   "waterAnalysisTests",
   "masonryUnitTests",
   "pavingElementTests",
@@ -109,6 +110,31 @@ export function getTestResultSummary(store: TestDetailTables, test: LabTest): Te
       technicianName: staticPlate.technicianName,
       checkedBy: staticPlate.checkedBy,
       result: points.length ? parts.join("; ") : "Pjastra statike: pa pika të regjistruara"
+    };
+  }
+
+  const dynamicPlate = store.dynamicPlateTests.find((item) => item.testId === test.id);
+  if (dynamicPlate) {
+    const points = dynamicPlate.points ?? [];
+    // One line for the sample: how many points, and the spread of the dynamic
+    // deformation moduli across them. Each point still has its own certificate.
+    const moduli = points
+      .map((point) => point.modulusEvd)
+      .filter((value): value is number => typeof value === "number");
+    const parts: string[] = [`${points.length} pikë`];
+    if (moduli.length) {
+      const min = Math.min(...moduli);
+      const max = Math.max(...moduli);
+      parts.push(
+        min === max ? `Evd: ${formatNumber(min)} MN/m²` : `Evd: ${formatNumber(min)}–${formatNumber(max)} MN/m²`
+      );
+    }
+    return {
+      testStartDate: dynamicPlate.testStartDate,
+      testEndDate: dynamicPlate.testEndDate,
+      technicianName: dynamicPlate.technicianName,
+      checkedBy: dynamicPlate.checkedBy,
+      result: points.length ? parts.join("; ") : "Pjastra dinamike: pa pika të regjistruara"
     };
   }
 

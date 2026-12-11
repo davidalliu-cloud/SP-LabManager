@@ -489,6 +489,18 @@ export function isStaticPlateAccreditedTest(testIdOrType?: string) {
   );
 }
 
+/**
+ * AT-057 — dynamic plate load test (moduli i deformimit, Piastra dinamike),
+ * TP BF-StB Part B 8.3. Field work; registered in the Field Register.
+ */
+export function isDynamicPlateAccreditedTest(testIdOrType?: string) {
+  return Boolean(
+    testIdOrType === 'AT-057' ||
+      testIdOrType ===
+        'Përcaktimi i modulit të deformimit të një shtrese mbushje toke (Piastra dinamike)'
+  );
+}
+
 export function isWaterSampleType(sampleType: string) {
   return normalizeSampleType(sampleType) === "Ujë për Beton / Water for Concrete";
 }
@@ -632,6 +644,10 @@ export function isStaticPlateSampleType(sampleType: string) {
   return normalizeSampleType(sampleType) === "Piastra Statike / Static Plate";
 }
 
+export function isDynamicPlateSampleType(sampleType: string) {
+  return normalizeSampleType(sampleType) === "Piastra Dinamike / Dynamic Plate";
+}
+
 export function isSclerometerSampleType(sampleType: string) {
   return normalizeSampleType(sampleType) === "Sklerometër / Rebound Hammer";
 }
@@ -645,6 +661,7 @@ export function isSclerometerSampleType(sampleType: string) {
  */
 export function specimenUnitLabel(sampleType: string): string {
   if (isStaticPlateSampleType(sampleType)) return "pika";
+  if (isDynamicPlateSampleType(sampleType)) return "pika";
   if (isSclerometerSampleType(sampleType)) return "elemente";
   if (isSteelSampleType(sampleType)) return "mostra";
   return "kube";

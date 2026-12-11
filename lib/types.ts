@@ -1584,6 +1584,7 @@ export interface LabState {
   waterAnalysisTests: WaterAnalysisTest[];
   sclerometerTests: SclerometerTest[];
   staticPlateTests: StaticPlateTest[];
+  dynamicPlateTests: DynamicPlateTest[];
   mortarTests: MortarTest[];
   steelTests: SteelTensileTest[];
   aggregateTests: AggregateGradationTest[];
@@ -2244,6 +2245,86 @@ export interface StaticPlateTest {
 
   /** One entry per plate test — one report each, in report order. */
   points: StaticPlatePoint[];
+
+  createdAt: string;
+}
+
+/**
+ * One drop of a dynamic plate (light weight deflectometer) test. The device
+ * measures the plate's settlement amplitude and the settlement velocity under a
+ * single falling-weight impact; their ratio is a quality indicator printed
+ * alongside. Three measuring drops are taken per point (after seating drops).
+ */
+export interface DynamicPlateDrop {
+  /** Sc — settlement amplitude of this drop, mm. Device-read. */
+  settlementMm?: number;
+  /** v — settlement velocity of this drop, mm/s. Device-read. */
+  velocityMmS?: number;
+
+  // Derived.
+  /** Sc/v for this drop, expressed in ms (= Sc/v × 1000). */
+  ratioMs?: number;
+}
+
+/**
+ * One dynamic plate test — one certificate. A sample holds as many of these as
+ * were performed on site (one per point), each yielding its own report, exactly
+ * as the static plate and sclerometer tests do.
+ */
+export interface DynamicPlatePoint {
+  /** The point / position this plate test was run at. */
+  pointLabel?: string;
+  /** SHTRESA — the layer tested, as named on site. */
+  layer?: string;
+
+  /** The measuring drops, in order (the template takes three). */
+  drops: DynamicPlateDrop[];
+
+  // Derived means over the drops.
+  /** Mean settlement amplitude, mm. */
+  averageSettlement?: number;
+  /** Mean settlement velocity, mm/s. */
+  averageVelocity?: number;
+  /** Mean of the per-drop Sc/v ratios, ms. */
+  averageRatioMs?: number;
+
+  /** Evd — the dynamic deformation modulus the device reports, MN/m². Device-read. */
+  modulusEvd?: number;
+}
+
+/**
+ * Dynamic plate load test — the SL-RA-GJ-7.8/1.7 report(s), TP BF-StB Part B 8.3.
+ *
+ * Replicates the laboratory's own "Dynamic plate" template: three measuring
+ * drops per point, each giving a settlement amplitude and a settlement velocity,
+ * with the dynamic deformation modulus Evd read from the instrument. One `point`
+ * yields one certificate, so a sample tested at five points produces five
+ * reports. The shared fields below the points print the same on every
+ * certificate the sample issues.
+ */
+export interface DynamicPlateTest {
+  id: string;
+  testId: string;
+
+  standard?: string;
+
+  orderDate?: string;
+  testStartDate?: string;
+  testEndDate?: string;
+  testingLocation?: string;
+  temperature?: string;
+  humidity?: string;
+  /** Default SHTRESA for the sample, carried onto a point that names none. */
+  layer?: string;
+  instrumentModel?: string;
+  instrumentSerial?: string;
+
+  technicianName: string;
+  checkedBy?: string;
+  notes?: string;
+
+  /** One entry per plate test — one report each, in report order. */
+  points: DynamicPlatePoint[];
 
   createdAt: string;
 }
