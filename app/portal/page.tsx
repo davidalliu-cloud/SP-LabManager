@@ -327,6 +327,9 @@ export default async function PortalPage({
             </div>
             <button type="submit" className="btn-secondary">Ndrysho periudhën</button>
             <a href={summaryHref} className="btn-primary">Shkarko përmbledhjen</a>
+            {/* A fresh start: a bare /portal clears the period and every filter
+                back to defaults and re-renders from the current register. */}
+            <a href="/portal" className="btn-secondary">Rifresko / Refresh</a>
             <p className="basis-full text-xs leading-5 text-muted">
               Periudha ({analysisPeriodLabel}) cakton si tabelën e regjistrit poshtë, ashtu edhe përmbledhjen që
               shkarkohet — të dyja mbulojnë të njëjtën periudhë.
