@@ -145,7 +145,9 @@ export default async function PortalPage({
       const result = getTestResultSummary(slice, test);
       const conductedDate = result.testEndDate || test.completedAt?.slice(0, 10) || test.requiredTestDate;
       const element = elementForTest(test.id);
-      return { test, sample, project, reports, result, conductedDate, plant: plantBySample.get(test.sampleId), element };
+      // The casting date — data e betonimit — for a concrete pour (or a cut core).
+      const castingDate = concreteByTest.get(test.id)?.castingDate || coreByTest.get(test.id)?.castingDate;
+      return { test, sample, project, reports, result, conductedDate, plant: plantBySample.get(test.sampleId), element, castingDate };
     })
     .sort((a, b) => a.conductedDate.localeCompare(b.conductedDate) || a.test.testCode.localeCompare(b.test.testCode));
 
@@ -479,12 +481,13 @@ export default async function PortalPage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {filteredRows.map(({ test, sample, project, reports, result, conductedDate, plant, element }) => (
+                {filteredRows.map(({ test, sample, project, reports, result, conductedDate, plant, element, castingDate }) => (
                   <tr key={test.id} className="align-top">
                     <td className="px-4 py-3">
                       <div className="font-semibold text-ink">{formatEuropeanDate(conductedDate)}</div>
-                      <div className="text-xs text-muted">Pranuar: {formatEuropeanDate(sample?.dateReceived)}</div>
-                      <div className="text-xs text-muted">Afati: {formatEuropeanDate(test.dueDate)}</div>
+                      {castingDate ? (
+                        <div className="text-xs text-muted">Data e betonimit: {formatEuropeanDate(castingDate)}</div>
+                      ) : null}
                     </td>
                     {multipleProjects ? <td className="px-4 py-3">{project?.projectName ?? "-"}</td> : null}
                     <td className="px-4 py-3">
