@@ -464,7 +464,7 @@ export default async function PortalPage({
             >
               <thead className="table-head">
                 <tr>
-                  <th className="px-4 py-3">Data</th>
+                  <th className="px-4 py-3">Data e testimit</th>
                   {multipleProjects ? <th className="px-4 py-3">Projekti</th> : null}
                   <th className="px-4 py-3">Kampioni</th>
                   <th className="px-4 py-3">Elementi</th>
