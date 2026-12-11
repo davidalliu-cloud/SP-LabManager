@@ -47,7 +47,11 @@ export async function GET(request: Request) {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="${name}"`,
+      // Served as a download, not inline: the button says "Shkarko" (Download),
+      // and the link opens in the same tab, so an inline PDF would replace the
+      // portal page and strand the client on the viewer with no clean way back.
+      // An attachment downloads the file and leaves the portal exactly as it was.
+      "Content-Disposition": `attachment; filename="${name}"`,
       "Cache-Control": "no-store"
     }
   });

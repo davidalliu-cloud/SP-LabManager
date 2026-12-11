@@ -244,7 +244,9 @@ export default async function PortalPage({
     <main className="min-h-screen bg-lab-mist pb-16">
       <header className="border-b border-line bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-          <div className="flex items-center gap-4">
+          {/* The brand block doubles as the home link: wherever a client lands,
+              clicking it returns them to the portal register. */}
+          <a href="/portal" className="flex items-center gap-4" title="Kthehu te portali / Back to portal">
             <img src="/brand/sarp-logo.png" alt="SARP" className="h-auto w-32" />
             <div>
               <div className="text-sm font-semibold text-ink">{client.clientName}</div>
@@ -252,10 +254,13 @@ export default async function PortalPage({
                 {client.clientCode} · {user.fullName ?? user.email}
               </div>
             </div>
+          </a>
+          <div className="flex items-center gap-2">
+            <a href="/portal" className="btn-secondary">← Portali / Back to portal</a>
+            <form method="post" action="/api/portal/logout">
+              <button type="submit" className="btn-secondary">Dil / Sign out</button>
+            </form>
           </div>
-          <form method="post" action="/api/portal/logout">
-            <button type="submit" className="btn-secondary">Dil / Sign out</button>
-          </form>
         </div>
       </header>
 
