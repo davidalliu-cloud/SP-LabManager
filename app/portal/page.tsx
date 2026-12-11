@@ -156,6 +156,10 @@ export default async function PortalPage({
   // have always seen.
   const plants = Array.from(new Set(rows.map(({ plant }) => plant).filter((plant): plant is string => Boolean(plant)))).sort();
   const somePourHasNoPlant = rows.some(({ plant }) => !plant);
+  // A client's portal usually covers a single project, and naming it on every
+  // row then wastes a column on something already known. So the project — the
+  // column and its filter — appears only when this client has more than one.
+  const multipleProjects = slice.projects.length > 1;
 
   const filteredRows = rows.filter(({ test, sample, project, reports, result, conductedDate, plant, element }) => {
     const reportStatusMatch =
@@ -379,16 +383,26 @@ export default async function PortalPage({
           <form method="get">
             <input type="hidden" name="from" value={period.from} />
             <input type="hidden" name="to" value={period.to} />
-            <div className={`grid gap-3 md:grid-cols-3 ${plants.length ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>
-              <label className="text-sm font-medium text-ink">
-                Projekti
-                <select name="project" defaultValue={projectFilter} className="input mt-1">
-                  <option value="all">Të gjitha projektet</option>
-                  {slice.projects.map((project) => (
-                    <option key={project.id} value={project.id}>{project.projectName}</option>
-                  ))}
-                </select>
-              </label>
+            <div
+              className={`grid gap-3 md:grid-cols-3 ${
+                plants.length && multipleProjects
+                  ? "xl:grid-cols-5"
+                  : plants.length || multipleProjects
+                    ? "xl:grid-cols-4"
+                    : "xl:grid-cols-3"
+              }`}
+            >
+              {multipleProjects ? (
+                <label className="text-sm font-medium text-ink">
+                  Projekti
+                  <select name="project" defaultValue={projectFilter} className="input mt-1">
+                    <option value="all">Të gjitha projektet</option>
+                    {slice.projects.map((project) => (
+                      <option key={project.id} value={project.id}>{project.projectName}</option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
               <label className="text-sm font-medium text-ink">
                 Tipi i testit
                 <select name="testType" defaultValue={testTypeFilter} className="input mt-1">
@@ -439,11 +453,19 @@ export default async function PortalPage({
 
         <div className="surface-card overflow-hidden">
           <div className="overflow-x-auto">
-            <table className={`w-full ${plants.length ? "min-w-[1320px]" : "min-w-[1200px]"} text-left text-sm`}>
+            <table
+              className={`w-full ${
+                plants.length && multipleProjects
+                  ? "min-w-[1320px]"
+                  : plants.length || multipleProjects
+                    ? "min-w-[1200px]"
+                    : "min-w-[1040px]"
+              } text-left text-sm`}
+            >
               <thead className="table-head">
                 <tr>
                   <th className="px-4 py-3">Data</th>
-                  <th className="px-4 py-3">Projekti</th>
+                  {multipleProjects ? <th className="px-4 py-3">Projekti</th> : null}
                   <th className="px-4 py-3">Kampioni</th>
                   <th className="px-4 py-3">Elementi</th>
                   {plants.length ? <th className="px-4 py-3">Impianti</th> : null}
@@ -461,7 +483,7 @@ export default async function PortalPage({
                       <div className="text-xs text-muted">Pranuar: {formatEuropeanDate(sample?.dateReceived)}</div>
                       <div className="text-xs text-muted">Afati: {formatEuropeanDate(test.dueDate)}</div>
                     </td>
-                    <td className="px-4 py-3">{project?.projectName ?? "-"}</td>
+                    {multipleProjects ? <td className="px-4 py-3">{project?.projectName ?? "-"}</td> : null}
                     <td className="px-4 py-3">
                       <div className="font-semibold text-ink">{sample?.sampleCode ?? "-"}</div>
                       <div className="text-xs text-muted">{sample?.sampleType ?? "-"}</div>
