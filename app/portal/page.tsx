@@ -116,6 +116,29 @@ export default async function PortalPage({
   const openable = new Set(clientVisibleReports(slice).map((report) => report.id));
   const plantBySample = batchingPlantsBySample(slice.concreteTests, slice.tests);
 
+  // The structural element a test was run on — the column, beam or pour the
+  // concrete came from, the cut a core was taken from, or the element a
+  // rebound-hammer certificate covers. Held at the test level for concrete and
+  // cores; a sclerometer visit carries one per tested element, so the distinct
+  // labels are joined. Blank for families that record no element.
+  const concreteByTest = new Map(slice.concreteTests.map((row) => [row.testId, row]));
+  const coreByTest = new Map(slice.concreteCoreTests.map((row) => [row.testId, row]));
+  const sclerometerByTest = new Map(slice.sclerometerTests.map((row) => [row.testId, row]));
+  const elementForTest = (testId: string): string => {
+    const concrete = concreteByTest.get(testId);
+    if (concrete?.element?.trim()) return concrete.element.trim();
+    const core = coreByTest.get(testId);
+    if (core?.element?.trim()) return core.element.trim();
+    const sclerometer = sclerometerByTest.get(testId);
+    if (sclerometer?.elements?.length) {
+      const labels = Array.from(
+        new Set(sclerometer.elements.map((entry) => entry.element?.trim()).filter((label): label is string => Boolean(label)))
+      );
+      if (labels.length) return labels.join(", ");
+    }
+    return "";
+  };
+
   const rows = slice.tests
     .map((test) => {
       const sample = slice.samples.find((row) => row.id === test.sampleId);
@@ -123,7 +146,8 @@ export default async function PortalPage({
       const reports = slice.reports.filter((row) => row.testId === test.id);
       const result = getTestResultSummary(slice, test);
       const conductedDate = result.testEndDate || test.completedAt?.slice(0, 10) || test.requiredTestDate;
-      return { test, sample, project, reports, result, conductedDate, plant: plantBySample.get(test.sampleId) };
+      const element = elementForTest(test.id);
+      return { test, sample, project, reports, result, conductedDate, plant: plantBySample.get(test.sampleId), element };
     })
     .sort((a, b) => a.conductedDate.localeCompare(b.conductedDate) || a.test.testCode.localeCompare(b.test.testCode));
 
@@ -135,7 +159,7 @@ export default async function PortalPage({
   const plants = Array.from(new Set(rows.map(({ plant }) => plant).filter((plant): plant is string => Boolean(plant)))).sort();
   const somePourHasNoPlant = rows.some(({ plant }) => !plant);
 
-  const filteredRows = rows.filter(({ test, sample, project, reports, result, conductedDate, plant }) => {
+  const filteredRows = rows.filter(({ test, sample, project, reports, result, conductedDate, plant, element }) => {
     const reportStatusMatch =
       reportStatusFilter === "all" ||
       (reportStatusFilter === "No Report"
@@ -145,6 +169,7 @@ export default async function PortalPage({
       project?.projectName,
       sample?.sampleCode,
       sample?.sampleType,
+      element,
       test.testCode,
       test.testType,
       reports.map((report) => report.reportNumber).join(" "),
@@ -425,12 +450,13 @@ export default async function PortalPage({
 
         <div className="surface-card overflow-hidden">
           <div className="overflow-x-auto">
-            <table className={`w-full ${plants.length ? "min-w-[1200px]" : "min-w-[1080px]"} text-left text-sm`}>
+            <table className={`w-full ${plants.length ? "min-w-[1320px]" : "min-w-[1200px]"} text-left text-sm`}>
               <thead className="table-head">
                 <tr>
                   <th className="px-4 py-3">Data</th>
                   <th className="px-4 py-3">Projekti</th>
                   <th className="px-4 py-3">Kampioni</th>
+                  <th className="px-4 py-3">Elementi</th>
                   {plants.length ? <th className="px-4 py-3">Impianti</th> : null}
                   <th className="px-4 py-3">Testi</th>
                   <th className="px-4 py-3">Rezultati</th>
@@ -439,7 +465,7 @@ export default async function PortalPage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {filteredRows.map(({ test, sample, project, reports, result, conductedDate, plant }) => (
+                {filteredRows.map(({ test, sample, project, reports, result, conductedDate, plant, element }) => (
                   <tr key={test.id} className="align-top">
                     <td className="px-4 py-3">
                       <div className="font-semibold text-ink">{formatEuropeanDate(conductedDate)}</div>
@@ -451,6 +477,7 @@ export default async function PortalPage({
                       <div className="font-semibold text-ink">{sample?.sampleCode ?? "-"}</div>
                       <div className="text-xs text-muted">{sample?.sampleType ?? "-"}</div>
                     </td>
+                    <td className="px-4 py-3">{element || "-"}</td>
                     {plants.length ? <td className="px-4 py-3">{plant ?? "-"}</td> : null}
                     <td className="px-4 py-3">
                       <div className="font-semibold text-ink">{test.testType}</div>
