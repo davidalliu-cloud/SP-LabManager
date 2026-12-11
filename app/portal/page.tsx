@@ -137,6 +137,21 @@ export default async function PortalPage({
     return "";
   };
 
+  // A concrete compressive test's label should state the specimen age (e.g.
+  // "- 28 ditë"), but some were booked without it. The age is always on the
+  // worksheet, so append it when the label omits it — all cubes of one test
+  // share an age — so a 7-day result never reads the same as a 28-day one.
+  const testLabelFor = (testId: string, testType: string): string => {
+    if (/dit[ëe]/i.test(testType)) return testType;
+    const concrete = concreteByTest.get(testId);
+    if (!concrete) return testType;
+    const specimenAges = Array.from(
+      new Set((concrete.specimens ?? []).map((sp) => sp.ageDays).filter((age): age is number => typeof age === "number" && age > 0))
+    );
+    const age = specimenAges.length === 1 ? specimenAges[0] : typeof concrete.ageDays === "number" && concrete.ageDays > 0 ? concrete.ageDays : undefined;
+    return age ? `${testType} - ${age} ditë` : testType;
+  };
+
   const rows = slice.tests
     .map((test) => {
       const sample = slice.samples.find((row) => row.id === test.sampleId);
@@ -145,9 +160,10 @@ export default async function PortalPage({
       const result = getTestResultSummary(slice, test);
       const conductedDate = result.testEndDate || test.completedAt?.slice(0, 10) || test.requiredTestDate;
       const element = elementForTest(test.id);
+      const testLabel = testLabelFor(test.id, test.testType);
       // The casting date — data e betonimit — for a concrete pour (or a cut core).
       const castingDate = concreteByTest.get(test.id)?.castingDate || coreByTest.get(test.id)?.castingDate;
-      return { test, sample, project, reports, result, conductedDate, plant: plantBySample.get(test.sampleId), element, castingDate };
+      return { test, sample, project, reports, result, conductedDate, plant: plantBySample.get(test.sampleId), element, castingDate, testLabel };
     })
     .sort((a, b) => a.conductedDate.localeCompare(b.conductedDate) || a.test.testCode.localeCompare(b.test.testCode));
 
@@ -163,7 +179,7 @@ export default async function PortalPage({
   // column and its filter — appears only when this client has more than one.
   const multipleProjects = slice.projects.length > 1;
 
-  const filteredRows = rows.filter(({ test, sample, project, reports, result, conductedDate, plant, element }) => {
+  const filteredRows = rows.filter(({ test, sample, project, reports, result, conductedDate, plant, element, testLabel }) => {
     const reportStatusMatch =
       reportStatusFilter === "all" ||
       (reportStatusFilter === "No Report"
@@ -175,7 +191,7 @@ export default async function PortalPage({
       sample?.sampleType,
       element,
       test.testCode,
-      test.testType,
+      testLabel,
       reports.map((report) => report.reportNumber).join(" "),
       result.result,
       plant
@@ -481,7 +497,7 @@ export default async function PortalPage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {filteredRows.map(({ test, sample, project, reports, result, conductedDate, plant, element, castingDate }) => (
+                {filteredRows.map(({ test, sample, project, reports, result, conductedDate, plant, element, castingDate, testLabel }) => (
                   <tr key={test.id} className="align-top">
                     <td className="px-4 py-3">
                       <div className="font-semibold text-ink">{formatEuropeanDate(conductedDate)}</div>
@@ -497,7 +513,7 @@ export default async function PortalPage({
                     <td className="px-4 py-3">{element || "-"}</td>
                     {plants.length ? <td className="px-4 py-3">{plant ?? "-"}</td> : null}
                     <td className="px-4 py-3">
-                      <div className="font-semibold text-ink">{test.testType}</div>
+                      <div className="font-semibold text-ink">{testLabel}</div>
                       <div className="text-xs text-muted">{test.testCode}</div>
                     </td>
                     <td className="px-4 py-3">
