@@ -78,8 +78,6 @@ export default async function PortalPage({
     testType?: string;
     plant?: string;
     reportStatus?: string;
-    fromDate?: string;
-    toDate?: string;
     q?: string;
   }>;
 }) {
@@ -101,14 +99,14 @@ export default async function PortalPage({
   const rawTo = params.to || fallback.to;
   const period = rawFrom <= rawTo ? { from: rawFrom, to: rawTo } : { from: rawTo, to: rawFrom };
 
-  // The table filters, which narrow what is on screen. Separate from the period
-  // above, which sets what the downloaded summary covers.
+  // The table filters, which narrow what is on screen. The date window is the
+  // period above: changing it rescopes both the table and the downloaded
+  // summary, so the register on screen and the sheet that is produced from it
+  // always cover the same span.
   const projectFilter = params.project || "all";
   const testTypeFilter = params.testType || "all";
   const plantFilter = params.plant || "all";
   const reportStatusFilter = params.reportStatus || "all";
-  const fromDate = params.fromDate || "";
-  const toDate = params.toDate || "";
   const search = params.q || "";
 
   const client = slice.clients[0];
@@ -185,7 +183,7 @@ export default async function PortalPage({
       (testTypeFilter === "all" || test.testType === testTypeFilter) &&
       (plantFilter === "all" || (plantFilter === "none" ? !plant : plant === plantFilter)) &&
       reportStatusMatch &&
-      dateInRange(conductedDate, fromDate, toDate) &&
+      dateInRange(conductedDate, period.from, period.to) &&
       (!search || haystack.includes(search.toLowerCase()))
     );
   });
@@ -302,10 +300,11 @@ export default async function PortalPage({
         </div>
 
         {/*
-          The period the downloaded summary covers. Defaulted to the current
-          month because that is what is asked for nine times in ten, but any
-          range can be set. The table's own filters ride along as hidden fields,
-          so changing the period does not quietly clear them.
+          The period. Defaulted to the current month because that is what is
+          asked for nine times in ten, but any range can be set. It scopes both
+          the register below and the downloaded summary, so the two always agree.
+          The table's own filters ride along as hidden fields, so changing the
+          period does not quietly clear them.
         */}
         <section className="mb-5 rounded-lg border border-line bg-lab-porcelain p-4">
           <form method="get" className="flex flex-wrap items-end gap-3">
@@ -313,8 +312,6 @@ export default async function PortalPage({
             <input type="hidden" name="testType" value={testTypeFilter} />
             <input type="hidden" name="plant" value={plantFilter} />
             <input type="hidden" name="reportStatus" value={reportStatusFilter} />
-            <input type="hidden" name="fromDate" value={fromDate} />
-            <input type="hidden" name="toDate" value={toDate} />
             <input type="hidden" name="q" value={search} />
             <div>
               <label htmlFor="from" className="text-xs font-semibold uppercase tracking-wide text-muted">Nga</label>
@@ -327,8 +324,8 @@ export default async function PortalPage({
             <button type="submit" className="btn-secondary">Ndrysho periudhën</button>
             <a href={summaryHref} className="btn-primary">Shkarko përmbledhjen</a>
             <p className="basis-full text-xs leading-5 text-muted">
-              Përmbledhja për {analysisPeriodLabel} gjenerohet në çastin që e shkarkoni, nga gjendja e tanishme e
-              regjistrit.
+              Periudha ({analysisPeriodLabel}) cakton si tabelën e regjistrit poshtë, ashtu edhe përmbledhjen që
+              shkarkohet — të dyja mbulojnë të njëjtën periudhë.
             </p>
           </form>
         </section>
@@ -382,7 +379,7 @@ export default async function PortalPage({
           <form method="get">
             <input type="hidden" name="from" value={period.from} />
             <input type="hidden" name="to" value={period.to} />
-            <div className={`grid gap-3 md:grid-cols-3 ${plants.length ? "xl:grid-cols-7" : "xl:grid-cols-6"}`}>
+            <div className={`grid gap-3 md:grid-cols-3 ${plants.length ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>
               <label className="text-sm font-medium text-ink">
                 Projekti
                 <select name="project" defaultValue={projectFilter} className="input mt-1">
@@ -421,14 +418,6 @@ export default async function PortalPage({
                     <option key={status} value={status}>{REPORT_STATUS_LABELS[status]}</option>
                   ))}
                 </select>
-              </label>
-              <label className="text-sm font-medium text-ink">
-                Nga data
-                <input name="fromDate" defaultValue={fromDate} type="date" className="input mt-1" />
-              </label>
-              <label className="text-sm font-medium text-ink">
-                Deri më
-                <input name="toDate" defaultValue={toDate} type="date" className="input mt-1" />
               </label>
               <label className="text-sm font-medium text-ink">
                 Kërko
