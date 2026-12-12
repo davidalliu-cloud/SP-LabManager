@@ -77,6 +77,7 @@ export default async function PortalPage({
     project?: string;
     testType?: string;
     plant?: string;
+    objekti?: string;
     reportStatus?: string;
     q?: string;
   }>;
@@ -106,6 +107,7 @@ export default async function PortalPage({
   const projectFilter = params.project || "all";
   const testTypeFilter = params.testType || "all";
   const plantFilter = params.plant || "all";
+  const objektiFilter = params.objekti || "all";
   const reportStatusFilter = params.reportStatus || "all";
   const search = params.q || "";
 
@@ -152,6 +154,14 @@ export default async function PortalPage({
     return age ? `${testType} - ${age} ditë` : testType;
   };
 
+  // The object/block a pour belongs to — "OBJEKT(I) N" — is written inside the
+  // element text (the register has no column of its own for it). Parse the
+  // number so it can drive a filter; blank when the element names no object.
+  const objektiFromElement = (element: string): string => {
+    const match = element.match(/\bOBJEKT(?:I)?\b[\s.:,-]*([0-9]+(?:-[0-9]+)?)/i);
+    return match ? match[1] : "";
+  };
+
   const rows = slice.tests
     .map((test) => {
       const sample = slice.samples.find((row) => row.id === test.sampleId);
@@ -160,10 +170,11 @@ export default async function PortalPage({
       const result = getTestResultSummary(slice, test);
       const conductedDate = result.testEndDate || test.completedAt?.slice(0, 10) || test.requiredTestDate;
       const element = elementForTest(test.id);
+      const objekti = objektiFromElement(element);
       const testLabel = testLabelFor(test.id, test.testType);
       // The casting date — data e betonimit — for a concrete pour (or a cut core).
       const castingDate = concreteByTest.get(test.id)?.castingDate || coreByTest.get(test.id)?.castingDate;
-      return { test, sample, project, reports, result, conductedDate, plant: plantBySample.get(test.sampleId), element, castingDate, testLabel };
+      return { test, sample, project, reports, result, conductedDate, plant: plantBySample.get(test.sampleId), element, objekti, castingDate, testLabel };
     })
     .sort((a, b) => a.conductedDate.localeCompare(b.conductedDate) || a.test.testCode.localeCompare(b.test.testCode));
 
@@ -174,12 +185,26 @@ export default async function PortalPage({
   // have always seen.
   const plants = Array.from(new Set(rows.map(({ plant }) => plant).filter((plant): plant is string => Boolean(plant)))).sort();
   const somePourHasNoPlant = rows.some(({ plant }) => !plant);
+  // The objects (blocks) this client's work was poured into, parsed from the
+  // element text. The Objekti filter appears only when at least one row names
+  // one; a range like "24-15" sorts after 24 but before 25.
+  const objektis = Array.from(new Set(rows.map(({ objekti }) => objekti).filter(Boolean))).sort((a, b) =>
+    a.localeCompare(b, "sq", { numeric: true })
+  );
+  const someRowHasNoObjekti = rows.some(({ objekti }) => !objekti);
   // A client's portal usually covers a single project, and naming it on every
   // row then wastes a column on something already known. So the project — the
   // column and its filter — appears only when this client has more than one.
   const multipleProjects = slice.projects.length > 1;
+  // Three filters always show (test type, report status, search); project,
+  // plant and object each add one when the client's data warrants it. The grid
+  // widens to match so the row stays even. Static class names so Tailwind keeps
+  // them.
+  const filterCount = 3 + (multipleProjects ? 1 : 0) + (plants.length ? 1 : 0) + (objektis.length ? 1 : 0);
+  const filterColsClass =
+    filterCount >= 6 ? "xl:grid-cols-6" : filterCount === 5 ? "xl:grid-cols-5" : filterCount === 4 ? "xl:grid-cols-4" : "xl:grid-cols-3";
 
-  const filteredRows = rows.filter(({ test, sample, project, reports, result, conductedDate, plant, element, testLabel }) => {
+  const filteredRows = rows.filter(({ test, sample, project, reports, result, conductedDate, plant, element, objekti, testLabel }) => {
     const reportStatusMatch =
       reportStatusFilter === "all" ||
       (reportStatusFilter === "No Report"
@@ -204,6 +229,7 @@ export default async function PortalPage({
       (projectFilter === "all" || test.projectId === projectFilter) &&
       (testTypeFilter === "all" || test.testType === testTypeFilter) &&
       (plantFilter === "all" || (plantFilter === "none" ? !plant : plant === plantFilter)) &&
+      (objektiFilter === "all" || (objektiFilter === "none" ? !objekti : objekti === objektiFilter)) &&
       reportStatusMatch &&
       dateInRange(conductedDate, period.from, period.to) &&
       (!search || haystack.includes(search.toLowerCase()))
@@ -333,6 +359,7 @@ export default async function PortalPage({
             <input type="hidden" name="project" value={projectFilter} />
             <input type="hidden" name="testType" value={testTypeFilter} />
             <input type="hidden" name="plant" value={plantFilter} />
+            <input type="hidden" name="objekti" value={objektiFilter} />
             <input type="hidden" name="reportStatus" value={reportStatusFilter} />
             <input type="hidden" name="q" value={search} />
             <div>
@@ -404,15 +431,7 @@ export default async function PortalPage({
           <form method="get">
             <input type="hidden" name="from" value={period.from} />
             <input type="hidden" name="to" value={period.to} />
-            <div
-              className={`grid gap-3 md:grid-cols-3 ${
-                plants.length && multipleProjects
-                  ? "xl:grid-cols-5"
-                  : plants.length || multipleProjects
-                    ? "xl:grid-cols-4"
-                    : "xl:grid-cols-3"
-              }`}
-            >
+            <div className={`grid gap-3 md:grid-cols-3 ${filterColsClass}`}>
               {multipleProjects ? (
                 <label className="text-sm font-medium text-ink">
                   Projekti
@@ -442,6 +461,18 @@ export default async function PortalPage({
                       <option key={plant} value={plant}>{plant}</option>
                     ))}
                     {somePourHasNoPlant ? <option value="none">Pa impiant të shënuar</option> : null}
+                  </select>
+                </label>
+              ) : null}
+              {objektis.length ? (
+                <label className="text-sm font-medium text-ink">
+                  Objekti
+                  <select name="objekti" defaultValue={objektiFilter} className="input mt-1">
+                    <option value="all">Të gjithë objektet</option>
+                    {objektis.map((objekti) => (
+                      <option key={objekti} value={objekti}>Objekti {objekti}</option>
+                    ))}
+                    {someRowHasNoObjekti ? <option value="none">Pa objekt të shënuar</option> : null}
                   </select>
                 </label>
               ) : null}
