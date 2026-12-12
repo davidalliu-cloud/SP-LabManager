@@ -31,6 +31,10 @@ const navItems: readonly NavNode[] = [
   ["nav.fieldRegister", "/field"],
   ["nav.tests", "/tests"],
   ["nav.reports", "/reports"],
+  // The southern-coast satellite (Vlorë/Palasë/Dhërmi/Himarë) crushes concrete
+  // cubes and cores on site; everything else goes to the main Durrës lab. This
+  // register is that work on its own, for a fixed set of coastal clients.
+  ["nav.southCubeRegister", "/regjistri-jug"],
   // No top-level Procedurat entry: the SOP register lives under Quality
   // Management, and two sidebar entries leading to one page is how somebody
   // ends up asking which of them is the real register.
