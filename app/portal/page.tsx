@@ -17,7 +17,7 @@ import {
 } from "@/lib/portal/view";
 import { testLifecycle, type Lifecycle } from "@/lib/sample-stage";
 import { getStatusTone } from "@/lib/status";
-import { getTestResultSummary } from "@/lib/test-result-summary";
+import { buildRegisterRows, filterRegisterRows } from "@/lib/portal/register";
 import type { ReportStatus } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -33,12 +33,6 @@ const REPORT_STATUS_FILTERS: Array<ReportStatus | "No Report"> = [
   "Sent to Client",
   "No Report"
 ];
-
-function dateInRange(value: string | undefined, from: string, to: string) {
-  if (!value) return false;
-  const date = value.slice(0, 10);
-  return (!from || date >= from) && (!to || date <= to);
-}
 
 /**
  * What a client's own people see: their client page, as the laboratory sees it.
@@ -116,67 +110,11 @@ export default async function PortalPage({
   const openable = new Set(clientVisibleReports(slice).map((report) => report.id));
   const plantBySample = batchingPlantsBySample(slice.concreteTests, slice.tests);
 
-  // The structural element a test was run on — the column, beam or pour the
-  // concrete came from, the cut a core was taken from, or the element a
-  // rebound-hammer certificate covers. Held at the test level for concrete and
-  // cores; a sclerometer visit carries one per tested element, so the distinct
-  // labels are joined. Blank for families that record no element.
-  const concreteByTest = new Map(slice.concreteTests.map((row) => [row.testId, row]));
-  const coreByTest = new Map(slice.concreteCoreTests.map((row) => [row.testId, row]));
-  const sclerometerByTest = new Map(slice.sclerometerTests.map((row) => [row.testId, row]));
-  const elementForTest = (testId: string): string => {
-    const concrete = concreteByTest.get(testId);
-    if (concrete?.element?.trim()) return concrete.element.trim();
-    const core = coreByTest.get(testId);
-    if (core?.element?.trim()) return core.element.trim();
-    const sclerometer = sclerometerByTest.get(testId);
-    if (sclerometer?.elements?.length) {
-      const labels = Array.from(
-        new Set(sclerometer.elements.map((entry) => entry.element?.trim()).filter((label): label is string => Boolean(label)))
-      );
-      if (labels.length) return labels.join(", ");
-    }
-    return "";
-  };
-
-  // A concrete compressive test's label should state the specimen age (e.g.
-  // "- 28 ditë"), but some were booked without it. The age is always on the
-  // worksheet, so append it when the label omits it — all cubes of one test
-  // share an age — so a 7-day result never reads the same as a 28-day one.
-  const testLabelFor = (testId: string, testType: string): string => {
-    if (/dit[ëe]/i.test(testType)) return testType;
-    const concrete = concreteByTest.get(testId);
-    if (!concrete) return testType;
-    const specimenAges = Array.from(
-      new Set((concrete.specimens ?? []).map((sp) => sp.ageDays).filter((age): age is number => typeof age === "number" && age > 0))
-    );
-    const age = specimenAges.length === 1 ? specimenAges[0] : typeof concrete.ageDays === "number" && concrete.ageDays > 0 ? concrete.ageDays : undefined;
-    return age ? `${testType} - ${age} ditë` : testType;
-  };
-
-  // The object/block a pour belongs to — "OBJEKT(I) N" — is written inside the
-  // element text (the register has no column of its own for it). Parse the
-  // number so it can drive a filter; blank when the element names no object.
-  const objektiFromElement = (element: string): string => {
-    const match = element.match(/\bOBJEKT(?:I)?\b[\s.:,-]*([0-9]+(?:-[0-9]+)?)/i);
-    return match ? match[1] : "";
-  };
-
-  const rows = slice.tests
-    .map((test) => {
-      const sample = slice.samples.find((row) => row.id === test.sampleId);
-      const project = slice.projects.find((row) => row.id === test.projectId);
-      const reports = slice.reports.filter((row) => row.testId === test.id);
-      const result = getTestResultSummary(slice, test);
-      const conductedDate = result.testEndDate || test.completedAt?.slice(0, 10) || test.requiredTestDate;
-      const element = elementForTest(test.id);
-      const objekti = objektiFromElement(element);
-      const testLabel = testLabelFor(test.id, test.testType);
-      // The casting date — data e betonimit — for a concrete pour (or a cut core).
-      const castingDate = concreteByTest.get(test.id)?.castingDate || coreByTest.get(test.id)?.castingDate;
-      return { test, sample, project, reports, result, conductedDate, plant: plantBySample.get(test.sampleId), element, objekti, castingDate, testLabel };
-    })
-    .sort((a, b) => a.conductedDate.localeCompare(b.conductedDate) || a.test.testCode.localeCompare(b.test.testCode));
+  // The register rows and the filter applied to them live in lib/portal/register
+  // so the downloaded PDF (app/api/portal/register-pdf) shows exactly what is on
+  // screen. Everything derived — element, object, result, plant, the aged test
+  // label — is built there once and read here.
+  const rows = buildRegisterRows(slice);
 
   const testTypes = Array.from(new Set(rows.map(({ test }) => test.testType))).sort();
   // The plants this client's own pours were mixed at. Everything to do with the
@@ -204,37 +142,17 @@ export default async function PortalPage({
   const filterColsClass =
     filterCount >= 6 ? "xl:grid-cols-6" : filterCount === 5 ? "xl:grid-cols-5" : filterCount === 4 ? "xl:grid-cols-4" : "xl:grid-cols-3";
 
-  const filteredRows = rows.filter(({ test, sample, project, reports, result, conductedDate, plant, element, objekti, testLabel }) => {
-    const reportStatusMatch =
-      reportStatusFilter === "all" ||
-      (reportStatusFilter === "No Report"
-        ? reports.length === 0
-        : reports.some((report) => report.reportStatus === reportStatusFilter));
-    const haystack = [
-      project?.projectName,
-      sample?.sampleCode,
-      sample?.sampleType,
-      element,
-      test.testCode,
-      testLabel,
-      reports.map((report) => report.reportNumber).join(" "),
-      result.result,
-      plant
-    ]
-      .filter(Boolean)
-      .join(" ")
-      .toLowerCase();
-
-    return (
-      (projectFilter === "all" || test.projectId === projectFilter) &&
-      (testTypeFilter === "all" || test.testType === testTypeFilter) &&
-      (plantFilter === "all" || (plantFilter === "none" ? !plant : plant === plantFilter)) &&
-      (objektiFilter === "all" || (objektiFilter === "none" ? !objekti : objekti === objektiFilter)) &&
-      reportStatusMatch &&
-      dateInRange(conductedDate, period.from, period.to) &&
-      (!search || haystack.includes(search.toLowerCase()))
-    );
-  });
+  const registerFilters = {
+    from: period.from,
+    to: period.to,
+    project: projectFilter,
+    testType: testTypeFilter,
+    plant: plantFilter,
+    objekti: objektiFilter,
+    reportStatus: reportStatusFilter,
+    q: search
+  };
+  const filteredRows = filterRegisterRows(rows, registerFilters);
 
   const waitingTests = rows.filter(({ test }) => WAITING_TEST_STATUSES.includes(test.status)).length;
   const completedTests = rows.filter(({ test }) => COMPLETED_TEST_STATUSES.includes(test.status)).length;
@@ -310,6 +228,16 @@ export default async function PortalPage({
 
   const summaryHref = `/api/portal/summary?from=${period.from}&to=${period.to}`;
   const clearHref = `/portal?from=${period.from}&to=${period.to}`;
+  // The table download carries the period and every active filter, so the PDF
+  // is the table as it stands on screen, not the whole register.
+  const registerParams = new URLSearchParams({ from: period.from, to: period.to });
+  if (projectFilter !== "all") registerParams.set("project", projectFilter);
+  if (testTypeFilter !== "all") registerParams.set("testType", testTypeFilter);
+  if (plantFilter !== "all") registerParams.set("plant", plantFilter);
+  if (objektiFilter !== "all") registerParams.set("objekti", objektiFilter);
+  if (reportStatusFilter !== "all") registerParams.set("reportStatus", reportStatusFilter);
+  if (search) registerParams.set("q", search);
+  const registerPdfHref = `/api/portal/register-pdf?${registerParams.toString()}`;
 
   return (
     <main className="min-h-screen bg-lab-mist pb-16">
@@ -372,6 +300,9 @@ export default async function PortalPage({
             </div>
             <button type="submit" className="btn-secondary">Ndrysho periudhën</button>
             <a href={summaryHref} className="btn-primary">Shkarko përmbledhjen</a>
+            {/* The table exactly as filtered, as a PDF — carries the period and
+                every active filter in the query string. */}
+            <a href={registerPdfHref} className="btn-secondary">Shkarko tabelën (PDF)</a>
             {/* A fresh start: a bare /portal clears the period and every filter
                 back to defaults and re-renders from the current register. */}
             <a href="/portal" className="btn-secondary">Rifresko / Refresh</a>
