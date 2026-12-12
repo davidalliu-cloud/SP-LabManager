@@ -313,6 +313,7 @@ interface ConcreteCoreInput {
   testEndDate?: string;
   element?: string;
   maximumAggregateSize?: string;
+  maturity?: string;
   visualInspection?: string;
   reinforcement?: string;
   preparationMethod?: string;

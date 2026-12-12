@@ -404,7 +404,7 @@ export function ConcreteCoreReportPreview({
           <span>MBARIMI / <span className="italic font-normal">ENDING</span>:</span>
           <span>{formatEuropeanDate(concreteCore.testEndDate)}</span>
         </div>
-        <CoreMetaRow sq="MATURIMI" en="CONCRETE AGE" value={shown.map((row) => row?.ageDays).filter(Boolean).join(", ")} />
+        <CoreMetaRow sq="MATURIMI" en="CONCRETE AGE" value={concreteCore.maturity || shown.map((row) => row?.ageDays).filter(Boolean).join(", ")} />
         <CoreMetaRow sq="MADHËSIA MAX E GRIMCËS" en="ESTIMATED MAX SIZE OF AGGREGATE" value={concreteCore.maximumAggregateSize} />
         <CoreMetaRow sq="INSPEKTIMI VIZUAL" en="VISUAL INSPECTION" value={concreteCore.visualInspection || "OK"} />
         <CoreMetaRow sq="PRANI HEKURI" en="REINFORCEMENT" value={concreteCore.reinforcement} />

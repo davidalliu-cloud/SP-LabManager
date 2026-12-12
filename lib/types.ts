@@ -331,6 +331,17 @@ export interface ConcreteCoreTest {
   testEndDate?: string;
   element?: string;
   maximumAggregateSize?: string;
+  /**
+   * The concrete age at testing — MATURIMI / CONCRETE AGE on the certificate.
+   *
+   * Free text, held once for the whole core batch (all cores from one
+   * structure share it), because a core drilled from an old structure is often
+   * reported as ">28 ditë" rather than an exact day count, and can be far more
+   * than 28 days. When empty, the certificate falls back to the per-core
+   * ageDays of older records, so certificates issued before this field existed
+   * read exactly as they did.
+   */
+  maturity?: string;
   visualInspection?: string;
   reinforcement?: string;
   preparationMethod?: string;

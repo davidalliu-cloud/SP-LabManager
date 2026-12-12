@@ -883,6 +883,7 @@ function TestDetailView({ test }: { test: LabTest }) {
       testStartDate: String(form.get("testStartDate") ?? ""),
       testEndDate: String(form.get("testEndDate") ?? ""),
       element: String(form.get("element") ?? ""),
+      maturity: String(form.get("coreMaturity") ?? ""),
       maximumAggregateSize: String(form.get("maximumAggregateSize") ?? ""),
       visualInspection: String(form.get("visualInspection") ?? ""),
       reinforcement: String(form.get("reinforcement") ?? ""),
@@ -898,7 +899,9 @@ function TestDetailView({ test }: { test: LabTest }) {
       notes: String(form.get("notes") ?? ""),
       specimens: Array.from({ length: coreRowCount }, (_, index) => ({
         specimenCode: String(form.get(`coreCode-${index}`) ?? ""),
-        ageDays: Number(form.get(`coreAge-${index}`) || 0),
+        // Maturity is one value for the whole batch now (coreMaturity above), so
+        // it is no longer carried per core; kept at 0 to satisfy the shape.
+        ageDays: 0,
         diameterMm: Number(form.get(`coreDiameter-${index}`) || 0),
         heightMm: Number(form.get(`coreHeight-${index}`) || 0),
         weightKg: Number(form.get(`coreWeight-${index}`) || 0),
@@ -3367,6 +3370,7 @@ function TestDetailView({ test }: { test: LabTest }) {
               <Field label="Data e betonimit"><input name="castingDate" type="date" defaultValue={concreteCore?.castingDate ?? sample?.concretingDate ?? ""} className="input" /></Field>
               <Field label="Fillimi i testimit"><input name="testStartDate" type="date" defaultValue={concreteCore?.testStartDate ?? activeTest.requiredTestDate} className="input" /></Field>
               <Field label="Mbarimi i testimit"><input name="testEndDate" type="date" defaultValue={concreteCore?.testEndDate ?? activeTest.requiredTestDate} className="input" /></Field>
+              <Field label="Maturimi (mosha e betonit)"><input name="coreMaturity" defaultValue={concreteCore?.maturity ?? (concreteCore?.specimens?.[0]?.ageDays ? String(concreteCore.specimens[0].ageDays) : "")} className="input" placeholder="p.sh. >28 ditë ose 28 ditë" /></Field>
               <Field label="Madhësia max e grimcës"><input name="maximumAggregateSize" defaultValue={concreteCore?.maximumAggregateSize ?? ""} className="input" placeholder="p.sh. > 20 mm" /></Field>
               <Field label="Inspektimi vizual"><input name="visualInspection" defaultValue={concreteCore?.visualInspection ?? "OK"} className="input" /></Field>
               <Field label="Prani hekuri"><input name="reinforcement" defaultValue={concreteCore?.reinforcement ?? "PO - NË QENDËR / YES - IN THE MIDDLE"} className="input" /></Field>
@@ -3404,7 +3408,7 @@ function TestDetailView({ test }: { test: LabTest }) {
               <div className="overflow-x-auto rounded-md border border-line">
                 <table className="w-full min-w-[1160px] text-left text-sm">
                   <thead className="table-head">
-                    <tr><th className="px-3 py-2">Nr.</th><th className="px-3 py-2">Kodi</th><th className="px-3 py-2">Maturimi [ditë]</th><th className="px-3 py-2">Diametri [mm]</th><th className="px-3 py-2">Lartësia [mm]</th><th className="px-3 py-2">Pesha [kg]</th><th className="px-3 py-2">Ngarkesa [kN]</th><th className="px-3 py-2">L/D</th><th className="px-3 py-2">Densiteti [kg/m3]</th><th className="px-3 py-2">Shtypje cilindrike [MPa]</th><th className="px-3 py-2">Shtypje kubike [MPa]</th></tr>
+                    <tr><th className="px-3 py-2">Nr.</th><th className="px-3 py-2">Kodi</th><th className="px-3 py-2">Diametri [mm]</th><th className="px-3 py-2">Lartësia [mm]</th><th className="px-3 py-2">Pesha [kg]</th><th className="px-3 py-2">Ngarkesa [kN]</th><th className="px-3 py-2">L/D</th><th className="px-3 py-2">Densiteti [kg/m3]</th><th className="px-3 py-2">Shtypje cilindrike [MPa]</th><th className="px-3 py-2">Shtypje kubike [MPa]</th></tr>
                   </thead>
                   <tbody className="divide-y divide-line">
                     {Array.from({ length: coreRowCount }, (_, index) => {
@@ -3413,7 +3417,6 @@ function TestDetailView({ test }: { test: LabTest }) {
                         <tr key={index}>
                           <td className="px-3 py-2 font-semibold text-ink">{index + 1}</td>
                           <td className="px-3 py-2"><input name={`coreCode-${index}`} defaultValue={row?.specimenCode ?? `${sample?.sampleCode ?? "Sample"}/${index + 1}`} className="input min-w-32" /></td>
-                          <td className="px-3 py-2"><input name={`coreAge-${index}`} type="number" defaultValue={row?.ageDays ?? ""} className="input min-w-24" /></td>
                           <td className="px-3 py-2"><input name={`coreDiameter-${index}`} type="number" step="0.1" defaultValue={row?.diameterMm ?? ""} className="input min-w-24" /></td>
                           <td className="px-3 py-2"><input name={`coreHeight-${index}`} type="number" step="0.1" defaultValue={row?.heightMm ?? ""} className="input min-w-24" /></td>
                           <td className="px-3 py-2"><input name={`coreWeight-${index}`} type="number" step="0.0001" defaultValue={row?.weightKg ?? ""} className="input min-w-24" /></td>
