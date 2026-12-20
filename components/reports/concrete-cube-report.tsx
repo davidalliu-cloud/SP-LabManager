@@ -148,7 +148,9 @@ export function ConcreteCubeReportPreview({
               <td className="border border-black p-0.5">{specimen ? index + 1 : " "}</td>
               <td className="border border-black p-0.5">{specimen ? formatEuropeanDate(concrete?.castingDate) : ""}</td>
               <td className="border border-black p-0.5">{specimen ? formatEuropeanDate(concrete?.testDate || concrete?.testEndDate) : ""}</td>
-              <td className="border border-black p-0.5">{specimen?.ageDays ?? ""}</td>
+              {/* Up to 28 days the exact age is printed; a cube crushed later
+                  is reported as ">28" rather than an exact count. */}
+              <td className="border border-black p-0.5">{specimen ? (specimen.ageDays > 28 ? ">28" : specimen.ageDays || "") : ""}</td>
               <td className="border border-black p-0.5">{specimen ? specimen.visualInspection || "Normale / Normal" : ""}</td>
               <td className="border border-black p-0.5">{specimen?.maximumLoadKn ?? ""}</td>
               <td className="border border-black p-0.5">{specimen?.compressiveStrengthMpa ?? ""}</td>
