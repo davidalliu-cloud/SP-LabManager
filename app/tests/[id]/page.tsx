@@ -3370,7 +3370,7 @@ function TestDetailView({ test }: { test: LabTest }) {
               <Field label="Data e betonimit"><input name="castingDate" type="date" defaultValue={concreteCore?.castingDate ?? sample?.concretingDate ?? ""} className="input" /></Field>
               <Field label="Fillimi i testimit"><input name="testStartDate" type="date" defaultValue={concreteCore?.testStartDate ?? activeTest.requiredTestDate} className="input" /></Field>
               <Field label="Mbarimi i testimit"><input name="testEndDate" type="date" defaultValue={concreteCore?.testEndDate ?? activeTest.requiredTestDate} className="input" /></Field>
-              <Field label="Maturimi (mosha e betonit)"><input name="coreMaturity" defaultValue={concreteCore?.maturity ?? (concreteCore?.specimens?.[0]?.ageDays ? String(concreteCore.specimens[0].ageDays) : "")} className="input" placeholder="p.sh. >28 ditë ose 28 ditë" /></Field>
+              <Field label="Maturimi (ditë)"><input name="coreMaturity" type="number" defaultValue={concreteCore?.maturity ?? (concreteCore?.specimens?.[0]?.ageDays ? String(concreteCore.specimens[0].ageDays) : "")} className="input" placeholder="p.sh. 28; mbi 28 shfaqet >28" /></Field>
               <Field label="Madhësia max e grimcës"><input name="maximumAggregateSize" defaultValue={concreteCore?.maximumAggregateSize ?? ""} className="input" placeholder="p.sh. > 20 mm" /></Field>
               <Field label="Inspektimi vizual"><input name="visualInspection" defaultValue={concreteCore?.visualInspection ?? "OK"} className="input" /></Field>
               <Field label="Prani hekuri"><input name="reinforcement" defaultValue={concreteCore?.reinforcement ?? "PO - NË QENDËR / YES - IN THE MIDDLE"} className="input" /></Field>

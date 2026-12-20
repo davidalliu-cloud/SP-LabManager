@@ -349,6 +349,18 @@ export function ConcreteCoreReportPreview({
   };
   const reportCode = reportRatioType === "1:2" ? "SL-RA-B-7.8/1.9.2" : "SL-RA-B-7.8/1.9.1";
   const issueDate = report.issuedAt || report.approvedAt || concreteCore.testEndDate || sample?.reportDueDate;
+  // MATURIMI / CONCRETE AGE: the entered day count up to 28, and ">28" for
+  // anything greater — the same rule as the cube certificate. Falls back to the
+  // per-core ageDays of records saved before maturity was held on the test.
+  const over28 = (value: number) => (value > 28 ? ">28" : String(value));
+  const maturityDisplay = concreteCore.maturity
+    ? (() => {
+        const days = Number(concreteCore.maturity);
+        return Number.isFinite(days) && days > 0 ? over28(days) : concreteCore.maturity;
+      })()
+    : Array.from(
+        new Set(shown.map((row) => row?.ageDays).filter((age): age is number => Boolean(age)).map(over28))
+      ).join(", ");
   const specimenColumns = shown.map((specimen, index) => specimen ? `Karrota ${index + 1}` : `Karrota ${index + 1}`);
   const firstRows = reportRatioType === "1:2"
     ? [
@@ -404,7 +416,7 @@ export function ConcreteCoreReportPreview({
           <span>MBARIMI / <span className="italic font-normal">ENDING</span>:</span>
           <span>{formatEuropeanDate(concreteCore.testEndDate)}</span>
         </div>
-        <CoreMetaRow sq="MATURIMI" en="CONCRETE AGE" value={concreteCore.maturity || shown.map((row) => row?.ageDays).filter(Boolean).join(", ")} />
+        <CoreMetaRow sq="MATURIMI" en="CONCRETE AGE" value={maturityDisplay} />
         <CoreMetaRow sq="MADHËSIA MAX E GRIMCËS" en="ESTIMATED MAX SIZE OF AGGREGATE" value={concreteCore.maximumAggregateSize} />
         <CoreMetaRow sq="INSPEKTIMI VIZUAL" en="VISUAL INSPECTION" value={concreteCore.visualInspection || "OK"} />
         <CoreMetaRow sq="PRANI HEKURI" en="REINFORCEMENT" value={concreteCore.reinforcement} />
