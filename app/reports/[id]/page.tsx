@@ -132,15 +132,17 @@ export default function ReportDetailPage() {
   const currentUser = store.users.find((user) => user.id === store.currentUserId);
   const canReviewReport = canReviewTests(currentUser?.role);
   const canReject = canRejectReport(currentUser?.role, activeReport.reportStatus);
-  // Rejecting anything past "Pending Approval" is an override, and the note
-  // under the button says so in the reader's own terms: taking back an approval
-  // is the reviewer's own doing, while pulling an issued report back is the
-  // superadmin's.
+  // Rejecting anything other than a report waiting for approval needs a word
+  // of explanation, in the reader's own terms: a draft has not been submitted
+  // yet, taking back an approval is the reviewer's own doing, and pulling back
+  // a report the client already holds is the superadmin's.
   const isRejectOverride = canReject && activeReport.reportStatus !== "Pending Approval";
   const rejectOverrideNote =
     activeReport.reportStatus === "Approved"
       ? "Ky raport është miratuar. Refuzimi e heq miratimin dhe e kthen për korrigjim."
-      : "Si Administrator, mund ta refuzoni këtë raport dhe ta ktheni për korrigjim.";
+      : activeReport.reportStatus === "Report Drafted" || activeReport.reportStatus === "Draft"
+        ? "Ky raport nuk është dërguar ende për miratim. Refuzimi e kthen te hartuesi bashkë me komentet tuaja."
+        : "Si Administrator, mund ta refuzoni këtë raport dhe ta ktheni për korrigjim.";
   // The client record is the source of truth for where reports go. Sending is
   // blocked until it has an email, rather than letting a one-off typed address
   // paper over it - 80 of 129 clients had none, and every send that worked

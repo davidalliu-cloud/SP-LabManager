@@ -85,7 +85,7 @@ import { useAuth } from "./auth";
 import { maturityDays, reportDueFor } from "./maturity";
 import { correctTestSchedules, movedScheduleFor, retargetedTestType } from "./test-schedule";
 import { officialClientCodes2026 } from "./client-directory";
-import { aggregateNamingStage, canAssignSampleClient, canDeleteSamples, canGenerateOffers, canEditSampleAfterRegistration, canEditTestData, canReviewTests, canGenerateReportForTest, canAmendEnvironment, canCloseNonconformity, canManageClients, canManageEmployees, canManageEquipment, canNameAggregateSample, canRaiseNonconformity, canRecordEnvironment, canRewriteSample, isSampleLocked } from "./permissions";
+import { aggregateNamingStage, canAssignSampleClient, canDeleteSamples, canGenerateOffers, canEditSampleAfterRegistration, canEditTestData, canRejectReport, canReviewTests, canGenerateReportForTest, canAmendEnvironment, canCloseNonconformity, canManageClients, canManageEmployees, canManageEquipment, canNameAggregateSample, canRaiseNonconformity, canRecordEnvironment, canRewriteSample, isSampleLocked } from "./permissions";
 import { AGGREGATE_ORIGINS, aggregateSampleDescription, aggregateSubtypeKind, formatAggregateFraction, isValidAggregateFraction } from "./aggregate-subtypes";
 import { plateCase } from "./truck-plates";
 import { thermalAverages } from "./thermal-insulation";
@@ -5605,9 +5605,13 @@ export function LabStoreProvider({ children }: { children: React.ReactNode }) {
       },
       rejectReport(reportId, comments) {
         setState((previous) => {
-          if (!canReviewTests(currentRole)) return previous;
           const report = previous.reports.find((row) => row.id === reportId);
           if (!report) return previous;
+          // The same rule the button is disabled by, rather than the role on
+          // its own: this guard used to let any reviewer reject a report that
+          // had already gone to the client, and only the disabled button stood
+          // between that and the register.
+          if (!canRejectReport(currentRole, report.reportStatus)) return previous;
           const draft: LabState = {
             ...previous,
             reports: previous.reports.map((row) =>

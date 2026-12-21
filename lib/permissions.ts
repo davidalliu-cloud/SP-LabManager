@@ -15,18 +15,28 @@ export function canReviewTests(role?: Role) {
   return isSuperAdmin(role) || role === "Chief of Lab";
 }
 
-// Who may reject a report, and from which state. A reviewer (Chief of Lab or
-// superadmin) rejects what is waiting for them, and can also take back an
-// approval: the Chief of Lab is usually the one who approved it in the first
-// place, and having to ask the superadmin to undo that approval put a person in
-// the way of a correction. Once the report has left the building — issued or
-// sent to the client — only the superadmin can call it back, because by then it
-// is the client's copy that is wrong and somebody has to tell them.
+/**
+ * Who may reject a report, and from which state.
+ *
+ * A reviewer — Chief of Lab or superadmin — rejects anything that has not left
+ * the building. That is what is waiting for them, what they have already
+ * approved, and, since 21 December 2026, a report still in draft: the drafter
+ * can edit a draft themselves, but a reviewer who spots the mistake first
+ * should be able to send it back with a comment rather than fix it silently or
+ * wait for it to be submitted so they can refuse it.
+ *
+ * Taking back an approval is theirs for the same reason. The Chief of Lab is
+ * usually the one who approved it, and having to ask the superadmin to undo
+ * that approval put a person in the way of a correction.
+ *
+ * Once the report has gone out — issued or sent to the client — only the
+ * superadmin can call it back, because by then it is the client's copy that is
+ * wrong and somebody has to tell them.
+ */
 export function canRejectReport(role?: Role, status?: ReportStatus) {
   if (!status || status === "Rejected") return false;
-  if (status === "Pending Approval" || status === "Approved") return canReviewTests(role);
-  // Drafted, issued or already sent: the superadmin's call.
-  return isSuperAdmin(role);
+  if (status === "Issued" || status === "Sent to Client") return isSuperAdmin(role);
+  return canReviewTests(role);
 }
 
 export function canManageClients(role?: Role) {
