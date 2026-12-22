@@ -16,26 +16,34 @@ export function canReviewTests(role?: Role) {
 }
 
 /**
- * Who may reject a report, and from which state.
+ * Who may reject a report. A reviewer — Chief of Lab or superadmin — whatever
+ * state the report is in.
  *
- * A reviewer — Chief of Lab or superadmin — rejects anything that has not left
- * the building. That is what is waiting for them, what they have already
- * approved, and, since 21 December 2026, a report still in draft: the drafter
- * can edit a draft themselves, but a reviewer who spots the mistake first
- * should be able to send it back with a comment rather than fix it silently or
- * wait for it to be submitted so they can refuse it.
+ * The state used to narrow it, twice over, and David lifted both narrowings in
+ * December 2026. A draft was the superadmin's to refuse, on the reasoning that
+ * the drafter can edit it themselves; but a reviewer who spots the mistake
+ * first should be able to send it back with a comment rather than fix it
+ * silently. And a report that had already gone to the client was the
+ * superadmin's alone — lifted knowingly: the Chief of Lab is the laboratory's
+ * senior technical signatory, and a wrong report in a client's hands is
+ * precisely what they should be able to withdraw without first finding the
+ * managing director.
  *
- * Taking back an approval is theirs for the same reason. The Chief of Lab is
- * usually the one who approved it, and having to ask the superadmin to undo
- * that approval put a person in the way of a correction.
+ * Rejecting a report that is already rejected is allowed as well. It does not
+ * move the report — it is already back with its drafter — but it replaces the
+ * rejection comment and notifies them again, which is how a first rejection
+ * that said too little gets explained properly.
  *
- * Once the report has gone out — issued or sent to the client — only the
- * superadmin can call it back, because by then it is the client's copy that is
- * wrong and somebody has to tell them.
+ * What rejection does NOT do is tell the client. Nothing in it reaches them:
+ * the notifications go to the drafter and to the technician whose result the
+ * report carries. Withdrawing a report the client already holds still means
+ * somebody writing to them, and the screen says so under the button.
+ *
+ * Kept as its own function rather than calling canReviewTests at the call
+ * sites: rejection and approval are separate decisions, drawn differently
+ * before and quite possibly again.
  */
-export function canRejectReport(role?: Role, status?: ReportStatus) {
-  if (!status || status === "Rejected") return false;
-  if (status === "Issued" || status === "Sent to Client") return isSuperAdmin(role);
+export function canRejectReport(role?: Role) {
   return canReviewTests(role);
 }
 

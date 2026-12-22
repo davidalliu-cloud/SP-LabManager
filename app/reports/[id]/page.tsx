@@ -131,18 +131,20 @@ export default function ReportDetailPage() {
   const aggregateSoundness = store.aggregateSoundnessTests.find((item) => item.testId === activeReport.testId);
   const currentUser = store.users.find((user) => user.id === store.currentUserId);
   const canReviewReport = canReviewTests(currentUser?.role);
-  const canReject = canRejectReport(currentUser?.role, activeReport.reportStatus);
+  const canReject = canRejectReport(currentUser?.role);
   // Rejecting anything other than a report waiting for approval needs a word
-  // of explanation, in the reader's own terms: a draft has not been submitted
-  // yet, taking back an approval is the reviewer's own doing, and pulling back
-  // a report the client already holds is the superadmin's.
+  // of explanation, in the reader's own terms, and for a report the client
+  // already holds that word is a warning: the app notifies the drafter and the
+  // technician, and nobody else. Telling the client is a person's job.
   const isRejectOverride = canReject && activeReport.reportStatus !== "Pending Approval";
   const rejectOverrideNote =
     activeReport.reportStatus === "Approved"
       ? "Ky raport është miratuar. Refuzimi e heq miratimin dhe e kthen për korrigjim."
-      : activeReport.reportStatus === "Report Drafted" || activeReport.reportStatus === "Draft"
-        ? "Ky raport nuk është dërguar ende për miratim. Refuzimi e kthen te hartuesi bashkë me komentet tuaja."
-        : "Si Administrator, mund ta refuzoni këtë raport dhe ta ktheni për korrigjim.";
+      : activeReport.reportStatus === "Rejected"
+        ? "Ky raport është refuzuar tashmë. Refuzimi përsëri nuk e ndryshon gjendjen — vetëm zëvendëson komentin dhe njofton sërish hartuesin."
+        : activeReport.reportStatus === "Report Drafted" || activeReport.reportStatus === "Draft"
+          ? "Ky raport nuk është dërguar ende për miratim. Refuzimi e kthen te hartuesi bashkë me komentet tuaja."
+          : "Ky raport i është dërguar tashmë klientit. Refuzimi e tërheq nga qarkullimi dhe e kthen për korrigjim, por klientin duhet ta njoftoni ju — aplikacioni njofton vetëm hartuesin dhe teknikun.";
   // The client record is the source of truth for where reports go. Sending is
   // blocked until it has an email, rather than letting a one-off typed address
   // paper over it - 80 of 129 clients had none, and every send that worked

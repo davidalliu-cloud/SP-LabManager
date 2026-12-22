@@ -5607,11 +5607,11 @@ export function LabStoreProvider({ children }: { children: React.ReactNode }) {
         setState((previous) => {
           const report = previous.reports.find((row) => row.id === reportId);
           if (!report) return previous;
-          // The same rule the button is disabled by, rather than the role on
-          // its own: this guard used to let any reviewer reject a report that
-          // had already gone to the client, and only the disabled button stood
-          // between that and the register.
-          if (!canRejectReport(currentRole, report.reportStatus)) return previous;
+          // The same rule the button is disabled by. It no longer depends on
+          // the report's state — a reviewer may reject it in any of them — but
+          // it stays the one place the question is answered, so the guard and
+          // the button cannot drift apart again.
+          if (!canRejectReport(currentRole)) return previous;
           const draft: LabState = {
             ...previous,
             reports: previous.reports.map((row) =>
