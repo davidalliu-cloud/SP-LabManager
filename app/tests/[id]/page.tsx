@@ -7,10 +7,12 @@ import { PageHeader } from "@/components/ui/page-header";
 import { StageCell } from "@/components/ui/stage-cell";
 import { AggregateFractionCard } from "@/components/samples/aggregate-fraction-card";
 import { testLifecycle } from "@/lib/sample-stage";
-import { getMortarTestKind, isAggregateAcvAccreditedTest, isAggregateBulkDensityAccreditedTest, isAggregateChemicalAccreditedTest, isAggregateDensityAbsorptionAccreditedTest, isAggregateElongationIndexAccreditedTest, isAggregateFillerDensityAccreditedTest, isAggregateFlakinessIndexAccreditedTest, isAggregateFreezeThawAccreditedTest, isAggregateGranulometrySampleType, isAggregateLosAngelesAccreditedTest, isAggregateSandEquivalentAccreditedTest, isAggregateShapeIndexAccreditedTest, isAggregateSoundnessAccreditedTest, isAsphaltAccreditedTest, isAsphaltJobMixAccreditedTest, isAdmixtureAccreditedTest, isMasonryUnitAccreditedTest, isWaterAnalysisAccreditedTest, isSclerometerAccreditedTest, isStaticPlateAccreditedTest, isDynamicPlateAccreditedTest, isCementBlaineAstmAccreditedTest, isCementBlaineBsEnAccreditedTest, isCementConsistencyAccreditedTest, isCementStrengthAccreditedTest, isConcreteCoreAccreditedTest, isConcreteDensityAccreditedTest, isConcreteFlexuralAccreditedTest, isConcreteIndirectTensileAccreditedTest, isConcreteWaterPenetrationAccreditedTest, isMortarAccreditedTest, isSteelSampleType, isThermalInsulationAccreditedTest, isMasonryUnitSampleType, isPavingElementAccreditedTest, isPavingElementSampleType, pavingElementKind } from "@/lib/accredited-tests";
+import { normalizeSampleType, getMortarTestKind, isAggregateAcvAccreditedTest, isAggregateBulkDensityAccreditedTest, isAggregateChemicalAccreditedTest, isAggregateDensityAbsorptionAccreditedTest, isAggregateElongationIndexAccreditedTest, isAggregateFillerDensityAccreditedTest, isAggregateFlakinessIndexAccreditedTest, isAggregateFreezeThawAccreditedTest, isAggregateGranulometrySampleType, isAggregateLosAngelesAccreditedTest, isAggregateSandEquivalentAccreditedTest, isAggregateShapeIndexAccreditedTest, isAggregateSoundnessAccreditedTest, isAsphaltAccreditedTest, isAsphaltJobMixAccreditedTest, isAdmixtureAccreditedTest, isMasonryUnitAccreditedTest, isWaterAnalysisAccreditedTest, isSclerometerAccreditedTest, isStaticPlateAccreditedTest, isDynamicPlateAccreditedTest, isCementBlaineAstmAccreditedTest, isCementBlaineBsEnAccreditedTest, isCementConsistencyAccreditedTest, isCementStrengthAccreditedTest, isConcreteCoreAccreditedTest, isConcreteDensityAccreditedTest, isConcreteFlexuralAccreditedTest, isConcreteIndirectTensileAccreditedTest, isConcreteWaterPenetrationAccreditedTest, isMortarAccreditedTest, isSteelSampleType, isThermalInsulationAccreditedTest, isMasonryUnitSampleType, isPavingElementAccreditedTest, isPavingElementSampleType, pavingElementKind } from "@/lib/accredited-tests";
 import { admixtureDeterminationsDisagree } from "@/lib/calculations";
 import { formatEuropeanDate } from "@/lib/date-format";
 import { useLabStore } from "@/lib/lab-store";
+import { GeotechWorksheet } from "@/components/geotech/geotech-worksheet";
+import { geotechKindForTest, geotechReportGroups } from "@/lib/geotech/registry";
 import { canEditTestData, canGenerateReportForTest, canReviewTests, canViewClientIdentity } from "@/lib/permissions";
 import type { AsphaltGradationTarget, AsphaltReportKind, LabTest, LabUser, MasonryUnitCategory, MortarTest, MortarTestKind, Sample, StaticPlateLayerType } from "@/lib/types";
 import { ASPHALT_GRADATION_TARGETS, assessGradation, defaultGradationTarget, formatLimit, gradationVerdict, limitAtSieve } from "@/lib/asphalt-gradation-limits";
@@ -1590,6 +1592,55 @@ function TestDetailView({ test }: { test: LabTest }) {
         }, new Map<string, number>()).values()
       ).reduce((sum, count) => sum + Math.ceil(count / 3), 0)
     : 1;
+
+  const geotechDef = geotechKindForTest(activeTest.testType, sample ? normalizeSampleType(sample.sampleType) : undefined);
+  if (geotechDef) {
+    const geotech = store.geotechTests.find((item) => item.testId === activeTest.id);
+    const geotechReady = geotech ? geotechDef.isReady(geotech.data as never, geotechDef.derive(geotech.data as never) as never) : false;
+    const geotechReportCount = geotech ? geotechReportGroups(geotech)?.length ?? 1 : 0;
+    return (
+      <>
+        <PageHeader
+          title={activeTest.testCode}
+          description={`${client?.clientName ?? ""} / ${project?.projectName ?? ""} / ${sample?.sampleCode ?? ""} / ${geotechDef.shortName}`}
+          action={<StageCell lifecycle={testLifecycle(activeTest, store.reports)} />}
+        />
+        <div className="grid gap-5 xl:grid-cols-[1fr_360px]">
+          <GeotechWorksheet
+            key={activeTest.id}
+            def={geotechDef}
+            test={activeTest}
+            sample={sample}
+            record={geotech}
+            employees={activeEmployees}
+            canEdit={canEditWorksheet}
+            onSave={(input) => store.saveGeotechTest(activeTest.id, input)}
+          />
+          <TestActionsSidebar
+            ready={geotechReady}
+            activeTest={activeTest}
+            reportId={report?.id}
+            complete={complete}
+            generateReport={generateReport}
+            message={
+              geotechReady
+                ? geotechReportCount > 1
+                  ? `Të dhënat janë ruajtur — gjenerimi do të nxjerrë ${geotechReportCount} raporte.`
+                  : "Të dhënat janë ruajtur. Testi mund të dërgohet për verifikim."
+                : "Plotësoni dhe ruani leximet për të dërguar testin për verifikim."
+            }
+            canEdit={canEditWorksheet}
+            canGenerateReport={canGenerateReport}
+            canReview={canReviewTest}
+            reviewPending={isAwaitingTechnicalReview}
+            approveTest={approveTechnicalResult}
+            rejectTest={rejectTechnicalResult}
+            technicianName={store.users.find((user) => user.id === activeTest.assignedTechnician)?.fullName}
+          />
+        </div>
+      </>
+    );
+  }
 
   if (isThermalInsulationTest) {
     // The sub-specimen rows as recorded, reading a pre-split certificate as

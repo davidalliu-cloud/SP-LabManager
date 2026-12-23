@@ -9,6 +9,8 @@ import { WaterAnalysisReportPreview } from "./water-reports";
 import { SclerometerReportPreview } from "./sclerometer-reports";
 import { StaticPlateReportPreview } from "./static-plate-reports";
 import { DynamicPlateReportPreview } from "./dynamic-plate-reports";
+import { GeotechReportPreview } from "./geotech/geotech-report";
+import type { GeotechTest } from "@/lib/geotech/types";
 import { MortarReportPreview } from "./mortar-reports";
 import { ConcreteCubeReportPreview } from "./concrete-cube-report";
 import {
@@ -64,6 +66,7 @@ export function ReportPreview({
   sclerometer,
   staticPlate,
   dynamicPlate,
+  geotech,
   mortar,
   steel,
   aggregate,
@@ -104,6 +107,7 @@ export function ReportPreview({
   sclerometer?: SclerometerTest;
   staticPlate?: StaticPlateTest;
   dynamicPlate?: DynamicPlateTest;
+  geotech?: GeotechTest;
   mortar?: MortarTest;
   steel?: SteelTensileTest;
   aggregate?: AggregateGradationTest;
@@ -137,6 +141,9 @@ export function ReportPreview({
   }
   if (staticPlate) {
     return <StaticPlateReportPreview report={report} test={test} sample={sample} client={client} project={project} staticPlate={staticPlate} />;
+  }
+  if (geotech) {
+    return <GeotechReportPreview report={report} test={test} sample={sample} client={client} project={project} geotech={geotech} />;
   }
   if (dynamicPlate) {
     return <DynamicPlateReportPreview report={report} test={test} sample={sample} client={client} project={project} dynamicPlate={dynamicPlate} />;

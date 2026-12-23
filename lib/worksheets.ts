@@ -11,7 +11,7 @@ export const WORKSHEET_COLLECTIONS = [
   "concreteTests", "concreteWaterPenetrationTests", "concreteFlexuralTests", "concreteDensityTests",
   "concreteIndirectTensileTests", "concreteCoreTests", "asphaltTests", "asphaltJobMixTests", "thermalInsulationTests",
   "cementConsistencyTests", "cementStrengthTests", "cementBlaineTests", "admixtureTests",
-  "masonryUnitTests", "pavingElementTests", "waterAnalysisTests", "sclerometerTests", "staticPlateTests", "dynamicPlateTests", "mortarTests",
+  "masonryUnitTests", "pavingElementTests", "waterAnalysisTests", "sclerometerTests", "staticPlateTests", "dynamicPlateTests", "geotechTests", "mortarTests",
   "steelTests", "aggregateTests", "aggregateChemicalTests", "aggregateLosAngelesTests",
   "aggregateFreezeThawTests", "aggregateAcvTests", "aggregateDensityAbsorptionTests",
   "aggregateFillerDensityTests", "aggregateShapeIndexTests", "aggregateFlakinessIndexTests",

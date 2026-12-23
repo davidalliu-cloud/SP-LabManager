@@ -37,6 +37,16 @@ export const FIELD_WORK_OPTIONS: FieldWorkOption[] = [
     accreditedTestId: "AT-057",
     sampleType: "Piastra Dinamike / Dynamic Plate",
     label: "Piastra dinamike / Dynamic plate"
+  },
+  {
+    accreditedTestId: "AT-050",
+    sampleType: "Koni i Rërës / Sand Cone",
+    label: "Koni i rërës / Sand cone (densiteti në vend)"
+  },
+  {
+    accreditedTestId: "AT-061",
+    sampleType: "DCP / Dynamic Cone Penetrometer",
+    label: "DCP / Dynamic cone penetrometer"
   }
 ];
 

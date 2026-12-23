@@ -1,5 +1,6 @@
 import { thermalAverages } from "./thermal-insulation";
 import type { LabState, LabTest } from "./types";
+import { geotechSummary } from "./geotech/registry";
 
 /**
  * The per-family result tables this summary reads.
@@ -13,6 +14,7 @@ export const TEST_DETAIL_KEYS = [
   "sclerometerTests",
   "staticPlateTests",
   "dynamicPlateTests",
+  "geotechTests",
   "waterAnalysisTests",
   "masonryUnitTests",
   "pavingElementTests",
@@ -110,6 +112,17 @@ export function getTestResultSummary(store: TestDetailTables, test: LabTest): Te
       technicianName: staticPlate.technicianName,
       checkedBy: staticPlate.checkedBy,
       result: points.length ? parts.join("; ") : "Pjastra statike: pa pika të regjistruara"
+    };
+  }
+
+  const geotech = store.geotechTests.find((item) => item.testId === test.id);
+  if (geotech) {
+    return {
+      testStartDate: geotech.testStartDate,
+      testEndDate: geotech.testEndDate,
+      technicianName: geotech.technicianName,
+      checkedBy: geotech.checkedBy,
+      result: geotechSummary(geotech)
     };
   }
 

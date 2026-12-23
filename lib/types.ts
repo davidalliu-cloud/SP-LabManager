@@ -1,3 +1,4 @@
+import type { GeotechTest } from "./geotech/types";
 export type Role =
   | "Admin / Managing Director"
   | "Chief of Lab"
@@ -1596,6 +1597,8 @@ export interface LabState {
   sclerometerTests: SclerometerTest[];
   staticPlateTests: StaticPlateTest[];
   dynamicPlateTests: DynamicPlateTest[];
+  /** Every soil test AT-050…AT-064 except the plates, one shape keyed by `kind`; see lib/geotech. */
+  geotechTests: GeotechTest[];
   mortarTests: MortarTest[];
   steelTests: SteelTensileTest[];
   aggregateTests: AggregateGradationTest[];

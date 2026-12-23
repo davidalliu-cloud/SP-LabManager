@@ -119,6 +119,8 @@ import { deriveSampleStage, SAMPLE_STAGES } from "./sample-stage";
 import { mergeProceduresWithSeed, proceduresForPersistence } from "./procedures";
 import { procedureSeed } from "./procedure-seed";
 import { createSupabaseBrowserClient } from "./supabase/client";
+import { geotechDerive, geotechKindDef, geotechReportGroups } from "./geotech/registry";
+import type { GeotechSaveInput, GeotechTest } from "./geotech/types";
 import { pushAuditEntries, pushNotifications } from "./activity-log";
 import type { AdmixtureTest, AdmixtureDensityRun, AdmixtureDryMassRun, AdmixtureWaterMixRun, AggregateAcvTest, AggregateBulkDensityTest, AggregateChemicalTest, AggregateDensityAbsorptionTest, AggregateElongationIndexTest, AggregateFillerDensityTest, AggregateFlakinessIndexTest, AggregateFreezeThawTest, AggregateGradationTest, AggregateLosAngelesTest, AggregateSandEquivalentTest, AggregateShapeIndexTest, AggregateSoundnessTest, AsphaltGradationLimit, AsphaltGradationTarget, AsphaltJobMixTest, AsphaltMixtureKind, AsphaltReportKind, AsphaltTest, CementBlaineTest, CementConsistencyTest, CementStrengthTest, Client, ClientAnalysisRecord, ConcreteCompressiveTest, ConcreteCoreTest, ConcreteDensityTest, ConcreteFlexuralTest, ConcreteIndirectTensileTest, ConcreteWaterPenetrationTest, LabState, LabTest, LabUser, MasonryUnitTest, MortarTest, PavingElementKind, PavingElementTest, WaterAnalysisTest, SclerometerTest, StaticPlateTest, StaticPlateLayerType, DynamicPlateTest, MortarTestKind, Notification, OfferRecord, OfferStatus, Project, Report, RequestedTest, Role, Sample, SampleStatus, SteelTensileTest, ThermalInsulationTest } from "./types";
 
@@ -1280,6 +1282,7 @@ interface LabStoreValue extends LabState {
   saveSclerometerTest: (testId: string, input: SclerometerInput) => void;
   saveStaticPlateTest: (testId: string, input: StaticPlateInput) => void;
   saveDynamicPlateTest: (testId: string, input: DynamicPlateInput) => void;
+  saveGeotechTest: (testId: string, input: GeotechSaveInput) => void;
   saveMortarTest: (testId: string, input: MortarInput) => void;
   saveSteelTest: (testId: string, input: SteelInput) => void;
   saveAggregateTest: (testId: string, input: AggregateInput) => void;
@@ -1746,6 +1749,7 @@ function mergeWithInitialState(saved: Partial<LabState>): LabState {
     sclerometerTests: saved.sclerometerTests ?? initialState.sclerometerTests,
     staticPlateTests: saved.staticPlateTests ?? initialState.staticPlateTests,
     dynamicPlateTests: saved.dynamicPlateTests ?? initialState.dynamicPlateTests,
+    geotechTests: saved.geotechTests ?? initialState.geotechTests,
     concreteTests: saved.concreteTests ?? initialState.concreteTests,
     concreteWaterPenetrationTests: saved.concreteWaterPenetrationTests ?? initialState.concreteWaterPenetrationTests,
     concreteFlexuralTests: saved.concreteFlexuralTests ?? initialState.concreteFlexuralTests,
@@ -3025,6 +3029,7 @@ export function LabStoreProvider({ children }: { children: React.ReactNode }) {
             sclerometerTests: previous.sclerometerTests.filter((row) => !linkedTestIds.has(row.testId)),
             staticPlateTests: previous.staticPlateTests.filter((row) => !linkedTestIds.has(row.testId)),
             dynamicPlateTests: previous.dynamicPlateTests.filter((row) => !linkedTestIds.has(row.testId)),
+            geotechTests: previous.geotechTests.filter((row) => !linkedTestIds.has(row.testId)),
             aggregateLosAngelesTests: previous.aggregateLosAngelesTests.filter((row) => !linkedTestIds.has(row.testId)),
             aggregateFreezeThawTests: previous.aggregateFreezeThawTests.filter((row) => !linkedTestIds.has(row.testId)),
             aggregateAcvTests: previous.aggregateAcvTests.filter((row) => !linkedTestIds.has(row.testId)),
@@ -4279,6 +4284,38 @@ export function LabStoreProvider({ children }: { children: React.ReactNode }) {
           return draft;
         });
       },
+      saveGeotechTest(testId, input) {
+        setState((previous) => {
+          if (!canCurrentUserEditTest(previous, testId)) return previous;
+          const existingRow = previous.geotechTests.find((row) => row.testId === testId);
+          const { kind, data, ...common } = input;
+          const now = new Date().toISOString();
+          const record: GeotechTest = {
+            id: existingRow?.id ?? crypto.randomUUID(),
+            testId,
+            kind,
+            ...common,
+            data,
+            // Stored for the registers and the portal, which read results
+            // without loading the test's calculation code; the certificate
+            // derives again from data.
+            results: geotechDerive({ kind, data }) as Record<string, unknown>,
+            createdAt: existingRow?.createdAt ?? now,
+            updatedAt: now
+          };
+          const draft: LabState = {
+            ...previous,
+            geotechTests: existingRow
+              ? previous.geotechTests.map((row) => (row.testId === testId ? record : row))
+              : [record, ...previous.geotechTests],
+            tests: previous.tests.map((test) => (test.id === testId ? { ...test, status: "In Progress" } : test)),
+            auditLog: [...previous.auditLog]
+          };
+          const def = geotechKindDef(kind);
+          addAudit(draft, "test_data_saved", "test", testId, `${def.shortName} (${def.reportCode}) data saved.`);
+          return draft;
+        });
+      },
       saveWaterAnalysisTest(testId, input) {
         setState((previous) => {
           if (!canCurrentUserEditTest(previous, testId)) return previous;
@@ -5455,6 +5492,7 @@ export function LabStoreProvider({ children }: { children: React.ReactNode }) {
           const sclerometer = previous.sclerometerTests.find((row) => row.testId === testId);
           const staticPlate = previous.staticPlateTests.find((row) => row.testId === testId);
           const dynamicPlate = previous.dynamicPlateTests.find((row) => row.testId === testId);
+          const geotech = previous.geotechTests.find((row) => row.testId === testId);
           const aggregateLosAngeles = previous.aggregateLosAngelesTests.find((row) => row.testId === testId);
           const aggregateFreezeThaw = previous.aggregateFreezeThawTests.find((row) => row.testId === testId);
           const aggregateAcv = previous.aggregateAcvTests.find((row) => row.testId === testId);
@@ -5502,7 +5540,9 @@ export function LabStoreProvider({ children }: { children: React.ReactNode }) {
               ? staticPlateGroups
             : dynamicPlateGroups?.length
               ? dynamicPlateGroups
-            : concreteWater || concreteFlexural || concreteDensity || concreteIndirectTensile || concreteCore || asphalt || thermalInsulation || cementConsistency || cementStrength || cementBlaine || mortar || aggregate || aggregateChemical || aggregateLosAngeles || aggregateFreezeThaw || aggregateAcv || aggregateDensity || aggregateFillerDensity || aggregateShapeIndex || aggregateFlakiness || aggregateElongation || aggregateBulkDensity || aggregateSandEquivalent || aggregateSoundness || admixture
+            : geotech && geotechReportGroups(geotech)
+              ? geotechReportGroups(geotech)!
+            : concreteWater || concreteFlexural || concreteDensity || concreteIndirectTensile || concreteCore || asphalt || thermalInsulation || cementConsistency || cementStrength || cementBlaine || mortar || aggregate || aggregateChemical || aggregateLosAngeles || aggregateFreezeThaw || aggregateAcv || aggregateDensity || aggregateFillerDensity || aggregateShapeIndex || aggregateFlakiness || aggregateElongation || aggregateBulkDensity || aggregateSandEquivalent || aggregateSoundness || admixture || geotech
               ? [[previous.samples.find((sample) => sample.id === test.sampleId)?.sampleCode ?? test.testCode]]
               : concrete?.specimens?.length
                 ? balancedGroups(concrete.specimens.map((specimen) => specimen.specimenCode), 3)

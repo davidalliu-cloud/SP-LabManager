@@ -25,8 +25,10 @@ import {
   isConcreteFlexuralAccreditedTest,
   isConcreteIndirectTensileAccreditedTest,
   isConcreteWaterPenetrationAccreditedTest,
-  isAdmixtureAccreditedTest
+  isAdmixtureAccreditedTest,
+  normalizeSampleType
 } from "@/lib/accredited-tests";
+import { geotechKindForTest } from "@/lib/geotech/registry";
 import { useLabStore } from "@/lib/lab-store";
 import { canEditTestData, canTechnicianAccessTest } from "@/lib/permissions";
 
@@ -100,7 +102,11 @@ export default function MobileTestDetailPage() {
   const isOtherAggregateType =
     isChemical || isLosAngeles || isFreezeThaw || isAcv || isDensityAbsorption || isFillerDensity || isShapeIndex || isFlakinessIndex || isElongationIndex || isBulkDensity || isSoundness || isAdmixture;
 
-  if (isOtherConcreteType || isOtherAggregateType) {
+  // Soil tests are desktop-only for now; without this they fell through to the
+  // concrete-cube form below.
+  const isGeotech = Boolean(geotechKindForTest(test.testType, sample ? normalizeSampleType(sample.sampleType) : undefined));
+
+  if (isOtherConcreteType || isOtherAggregateType || isGeotech) {
     return (
       <MobileTestFormShell test={test} sample={sample} title={test.testType} hasWorksheetData={false} canEdit={false} onComplete={onComplete}>
         <div className="rounded-lg border border-dashed border-line bg-white p-4 text-sm text-muted">

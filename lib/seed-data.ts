@@ -72,6 +72,7 @@ export const initialState: LabState = {
   sclerometerTests: [],
   staticPlateTests: [],
   dynamicPlateTests: [],
+  geotechTests: [],
   mortarTests: [],
   steelTests: [],
   aggregateTests: [],

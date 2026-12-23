@@ -43,7 +43,14 @@ const sampleTypeDisplayNames: Record<string, string> = {
   // neither could be registered. The wording follows the report headers —
   // SL-RA-ET-7.8/1.2 and /1.3 — rather than being invented here.
   "ELEMENT TROTUARËSH BORDURA BETONI": "Bordurë Betoni / Concrete Kerb Units",
-  "ELEMENT TROTUARËSH PLLAKA BETONI": "Pllakë Betoni / Concrete Paving Flags"
+  "ELEMENT TROTUARËSH PLLAKA BETONI": "Pllakë Betoni / Concrete Paving Flags",
+  // The soil-mechanics scope (AT-050 to AT-064) sat in the same position for
+  // longest: uppercase, unnamed, and so offered nowhere. It joins the "Dhe /
+  // Soil" sample type the aggregate-style soil tests already use, because it is
+  // the same delivered soil whichever list a test comes from. The tests done
+  // on site are kept out of the laboratory list by FIELD_ONLY_TEST_IDS below
+  // and are registered in the field register instead.
+  "GJEOTEKNIKE - DHERA": "Dhe / Soil"
 };
 
 const sampleTypeAliases: Record<string, string> = {
@@ -357,9 +364,17 @@ function isAllUppercaseSampleType(sampleType: string) {
 
 export const accreditedSampleTypes = Array.from(new Set(accreditedTests.map((test) => test.sampleType))).filter((sampleType) => !isAllUppercaseSampleType(sampleType));
 
+/**
+ * Accredited tests that are only ever carried out on site, and so are
+ * registered in the field register (lib/field-register.ts) rather than offered
+ * on a delivered sample: the sand cone, the two plate tests and the dynamic
+ * cone penetrometer, all on a compacted layer in place.
+ */
+export const FIELD_ONLY_TEST_IDS = new Set(["AT-050", "AT-056", "AT-057", "AT-061"]);
+
 export function getAccreditedTestsForSampleType(sampleType: string) {
   const normalizedSampleType = normalizeSampleType(sampleType);
-  return accreditedTests.filter((test) => test.sampleType === normalizedSampleType);
+  return accreditedTests.filter((test) => test.sampleType === normalizedSampleType && !FIELD_ONLY_TEST_IDS.has(test.id));
 }
 
 export function getAccreditedTestById(id: string) {
@@ -661,6 +676,7 @@ export function isSclerometerSampleType(sampleType: string) {
  */
 export function specimenUnitLabel(sampleType: string): string {
   if (isStaticPlateSampleType(sampleType)) return "pika";
+  if (["Koni i Rërës / Sand Cone", "DCP / Dynamic Cone Penetrometer"].includes(normalizeSampleType(sampleType))) return "pika";
   if (isDynamicPlateSampleType(sampleType)) return "pika";
   if (isSclerometerSampleType(sampleType)) return "elemente";
   if (isSteelSampleType(sampleType)) return "mostra";
