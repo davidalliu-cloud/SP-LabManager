@@ -2448,10 +2448,13 @@ export function LabStoreProvider({ children }: { children: React.ReactNode }) {
      * independently. See lib/sample-code.ts for the format.
      */
     function nextSampleCodeFor(sampleType: string, dateReceived: string, samples: Sample[]) {
+      // The samples go in whole rather than as a list of codes: a field code
+      // carries no year, so the numbering reads the year off each sample's own
+      // date of receipt to know which register page it belongs to.
       return nextSampleCode(
         isFieldSampleType(sampleType) ? FIELD_SERIES : LAB_SERIES,
         dateReceived,
-        samples.map((sample) => sample.sampleCode)
+        samples
       );
     }
 
